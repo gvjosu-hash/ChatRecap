@@ -24,6 +24,11 @@ import { generateSampleChat } from "@/lib/sampleChat";
 const STORAGE_KEY = "chatrecap_data";
 const PRICE_LABEL = "$49 MXN";
 const MAX_FILE_MB = 200;
+/**
+ * Modo prueba: todo desbloqueado y sin restricciones (por defecto, activo).
+ * Para activar el cobro, define NEXT_PUBLIC_FREE_MODE=false.
+ */
+const FREE_MODE = process.env.NEXT_PUBLIC_FREE_MODE !== "false";
 
 function loadStoredStats(): ChatStats | null {
   try {
@@ -168,7 +173,7 @@ export default function Home() {
             <Loader2 className="size-8 animate-spin text-zinc-600" />
           </div>
         ) : stats ? (
-          <ResultsView stats={stats} isUnlocked={isUnlocked} onReset={reset} onBuy={handleBuy} />
+          <ResultsView stats={stats} isUnlocked={FREE_MODE || isUnlocked} onReset={reset} onBuy={handleBuy} />
         ) : (
           <section className="animate-float-in mx-auto max-w-2xl pt-8 text-center sm:pt-14">
             <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300 ring-1 ring-white/10">
@@ -275,7 +280,7 @@ export default function Home() {
         ChatRecap es una herramienta independiente y no está afiliada a WhatsApp ni Meta. Tus chats se procesan localmente en tu dispositivo.
       </footer>
 
-      {stats && !isUnlocked && <UnlockBar onBuy={handleBuy} />}
+      {stats && !FREE_MODE && !isUnlocked && <UnlockBar onBuy={handleBuy} />}
       {showDemoModal && <DemoPaymentModal onClose={() => setShowDemoModal(false)} onSimulate={simulatePayment} />}
     </div>
   );
@@ -314,7 +319,7 @@ function ResultsView({
         </p>
         {isUnlocked ? (
           <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-4 py-1.5 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-            <CheckCircle2 className="size-4" /> Desbloqueado · HD y sin marca de agua
+            <CheckCircle2 className="size-4" /> {FREE_MODE ? "Modo prueba gratis · todo desbloqueado" : "Desbloqueado · HD y sin marca de agua"}
           </span>
         ) : (
           <span className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-1.5 text-sm text-zinc-300 ring-1 ring-white/10">

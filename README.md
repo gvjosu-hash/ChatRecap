@@ -24,6 +24,18 @@ npm run build   # build de producción
 | `src/components/CardsCarousel.tsx` | Carrusel, descarga PNG individual y pack `.ZIP` |
 | `src/components/StoryCard.tsx` | Diseño de las 6 tarjetas (unidades `cqw`, escalan a cualquier tamaño) |
 
+## Modo prueba gratis
+
+Por defecto la app está en **modo prueba**: las 6 tarjetas desbloqueadas, sin marca de agua ni barra de pago. Para activar el cobro, define en Vercel (o en `.env.local`):
+
+```env
+NEXT_PUBLIC_FREE_MODE=false
+```
+
+## Animaciones
+
+Cada tarjeta se anima al llegar al centro del carrusel: entradas con rebote, números que cuentan, barras que crecen, emojis flotando y stickers. Al exportar, las animaciones se congelan para que los PNG salgan con el diseño final.
+
 ## Pagos (sin backend)
 
 1. Copia `.env.example` a `.env.local`:

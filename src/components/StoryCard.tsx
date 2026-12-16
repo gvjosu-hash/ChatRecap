@@ -1,6 +1,6 @@
 "use client";
 
-import type { Ref } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode, type Ref } from "react";
 import { Lock } from "lucide-react";
 import { formatMinutes, type ChatStats } from "@/lib/whatsappParser";
 
@@ -17,6 +17,8 @@ export interface CardDefinition {
   kicker: string;
   gradient: string;
   accent: string;
+  /** Emojis decorativos flotantes */
+  stickers: string[];
   locked: boolean; // bloqueada sin pago
 }
 
@@ -29,6 +31,7 @@ export const CARDS: CardDefinition[] = [
     gradient:
       "radial-gradient(circle at 85% 10%, rgba(190,242,100,0.55), transparent 45%), radial-gradient(circle at 0% 100%, rgba(16,185,129,0.6), transparent 55%), linear-gradient(160deg, #022c22 0%, #047857 48%, #22c55e 78%, #a3e635 100%)",
     accent: "#bef264",
+    stickers: ["💬", "✨", "💚"],
     locked: false,
   },
   {
@@ -39,6 +42,7 @@ export const CARDS: CardDefinition[] = [
     gradient:
       "radial-gradient(circle at 10% 15%, rgba(244,114,182,0.55), transparent 45%), radial-gradient(circle at 100% 90%, rgba(217,70,239,0.6), transparent 50%), linear-gradient(165deg, #3b0764 0%, #86198f 45%, #c026d3 75%, #f472b6 100%)",
     accent: "#f9a8d4",
+    stickers: ["💜", "⚖️", "✨"],
     locked: false,
   },
   {
@@ -49,6 +53,7 @@ export const CARDS: CardDefinition[] = [
     gradient:
       "radial-gradient(circle at 90% 5%, rgba(34,211,238,0.6), transparent 45%), radial-gradient(circle at 0% 95%, rgba(59,130,246,0.55), transparent 50%), linear-gradient(170deg, #0b1354 0%, #1d4ed8 50%, #0ea5e9 80%, #22d3ee 100%)",
     accent: "#67e8f9",
+    stickers: ["👀", "⏳", "💙"],
     locked: true,
   },
   {
@@ -59,6 +64,7 @@ export const CARDS: CardDefinition[] = [
     gradient:
       "radial-gradient(circle at 0% 0%, rgba(251,113,133,0.55), transparent 45%), radial-gradient(circle at 100% 100%, rgba(251,146,60,0.6), transparent 55%), linear-gradient(160deg, #431407 0%, #c2410c 45%, #f97316 72%, #fb7185 100%)",
     accent: "#fed7aa",
+    stickers: ["😂", "🔤", "🧡"],
     locked: true,
   },
   {
@@ -69,6 +75,7 @@ export const CARDS: CardDefinition[] = [
     gradient:
       "radial-gradient(circle at 100% 0%, rgba(167,139,250,0.55), transparent 45%), radial-gradient(circle at 0% 100%, rgba(99,102,241,0.6), transparent 55%), linear-gradient(165deg, #0f0a2e 0%, #312e81 45%, #4f46e5 75%, #a78bfa 100%)",
     accent: "#c4b5fd",
+    stickers: ["🦇", "🌙", "⭐"],
     locked: true,
   },
   {
@@ -79,6 +86,7 @@ export const CARDS: CardDefinition[] = [
     gradient:
       "radial-gradient(circle at 15% 10%, rgba(253,224,71,0.6), transparent 45%), radial-gradient(circle at 100% 100%, rgba(245,158,11,0.6), transparent 55%), linear-gradient(160deg, #451a03 0%, #b45309 45%, #f59e0b 75%, #fde047 100%)",
     accent: "#fef08a",
+    stickers: ["🔮", "✨", "💛"],
     locked: true,
   },
 ];
@@ -104,14 +112,48 @@ function firstName(name: string) {
   return name.split(/\s+/)[0] ?? name;
 }
 
+/* ------------------------------ Animaciones ------------------------------ */
+
+const AnimateContext = createContext(false);
+
+/** Número que "cuenta" desde 0 cuando la tarjeta se anima. Sin animación muestra el valor final. */
+function CountUp({ value, decimals = 0, delay = 350, duration = 1300 }: { value: number; decimals?: number; delay?: number; duration?: number }) {
+  const animate = useContext(AnimateContext);
+  const [current, setCurrent] = useState(animate ? 0 : value);
+
+  useEffect(() => {
+    if (!animate) return;
+    let raf = 0;
+    const start = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - start - delay) / duration));
+      setCurrent(value * (1 - Math.pow(1 - p, 3)));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [animate, value, delay, duration]);
+
+  const shown = animate ? current : value;
+  return <>{decimals > 0 ? nf1.format(Number(shown.toFixed(decimals))) : nf.format(Math.round(shown))}</>;
+}
+
+// Zonas libres de texto: esquina del título y hueco del encabezado.
+const STICKER_SPOTS = [
+  { top: "10.5%", right: "6%", size: "11cqw", rotate: 12, delay: 0.5 },
+  { top: "3.4%", right: "30%", size: "5.5cqw", rotate: -12, delay: 0.75 },
+];
+
 interface StoryCardProps {
   card: CardDefinition;
   stats: ChatStats;
   isUnlocked: boolean;
+  /** Reproduce las animaciones (tarjeta activa). En falso se muestra el estado final (export). */
+  animate?: boolean;
   ref?: Ref<HTMLDivElement>;
 }
 
-export default function StoryCard({ card, stats, isUnlocked, ref }: StoryCardProps) {
+export default function StoryCard({ card, stats, isUnlocked, animate = false, ref }: StoryCardProps) {
   const blurred = card.locked && !isUnlocked;
   const watermark = !isUnlocked;
 
@@ -123,9 +165,34 @@ export default function StoryCard({ card, stats, isUnlocked, ref }: StoryCardPro
         className="absolute inset-0 overflow-hidden rounded-[6cqw] text-white"
         style={{ backgroundImage: card.gradient, backgroundColor: "#09090b", fontFamily: "var(--font-display), system-ui, sans-serif" }}
       >
-        <div className={`flex h-full flex-col p-[7cqw] ${blurred ? "blur-md" : ""}`} aria-hidden={blurred}>
+        <AnimateContext.Provider value={animate && !blurred}>
+        {/* La key reinicia las animaciones CSS cada vez que la tarjeta se vuelve activa. */}
+        <div key={animate ? "anim" : "static"} className={`absolute inset-0 ${animate && !blurred ? "story-anim" : ""}`}>
+        {/* Stickers decorativos */}
+        <div aria-hidden className={`pointer-events-none absolute inset-0 ${blurred ? "blur-md" : ""}`}>
+          {card.stickers.slice(0, STICKER_SPOTS.length).map((emoji, i) => {
+            const spot = STICKER_SPOTS[i];
+            return (
+              <span
+                key={i}
+                className="a-sticker absolute leading-none"
+                style={{
+                  top: spot.top,
+                  right: spot.right,
+                  fontSize: spot.size,
+                  rotate: `${spot.rotate}deg`,
+                  opacity: 0.9,
+                  animationDelay: `${spot.delay}s, ${spot.delay + 0.7}s`,
+                }}
+              >
+                {emoji}
+              </span>
+            );
+          })}
+        </div>
+        <div className={`relative flex h-full flex-col p-[7cqw] ${blurred ? "blur-md" : ""}`} aria-hidden={blurred}>
           {/* Encabezado */}
-          <div className="flex items-center justify-between text-[3.4cqw] font-semibold tracking-wide uppercase">
+          <div className="a-up flex items-center justify-between text-[3.4cqw] font-semibold tracking-wide uppercase">
             <span className="flex items-center gap-[1.6cqw]">
               <span className="grid size-[6cqw] place-items-center rounded-[1.8cqw] bg-white text-[3.6cqw] font-black text-black">C</span>
               ChatRecap
@@ -134,10 +201,12 @@ export default function StoryCard({ card, stats, isUnlocked, ref }: StoryCardPro
           </div>
 
           <div className="mt-[8cqw]">
-            <p className="text-[3.8cqw] font-semibold tracking-[0.2em] uppercase" style={{ color: card.accent }}>
+            <p className="a-up text-[3.8cqw] font-semibold tracking-[0.2em] uppercase" style={{ color: card.accent, animationDelay: "0.1s" }}>
               {card.kicker}
             </p>
-            <h3 className="mt-[1.5cqw] text-[9.5cqw] leading-[0.95] font-black tracking-tight">{card.title}</h3>
+            <h3 className="a-pop mt-[1.5cqw] text-[9.5cqw] leading-[0.95] font-black tracking-tight" style={{ animationDelay: "0.18s" }}>
+              {card.title}
+            </h3>
           </div>
 
           <div className="mt-[6cqw] flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -145,13 +214,15 @@ export default function StoryCard({ card, stats, isUnlocked, ref }: StoryCardPro
           </div>
 
           {/* Pie */}
-          <div className="mt-[4cqw] flex items-end justify-between text-[3cqw] text-white/75">
+          <div className="a-fade mt-[4cqw] flex items-end justify-between text-[3cqw] text-white/75" style={{ animationDelay: "1s" }}>
             <span>
               {formatDate(stats.firstDate)} — {formatDate(stats.lastDate)}
             </span>
             {watermark && <span className="font-semibold tracking-wide text-white/60">chatrecap.app</span>}
           </div>
         </div>
+        </div>
+        </AnimateContext.Provider>
 
         {blurred && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-[3cqw] bg-black/35 p-[10cqw] text-center">
@@ -169,7 +240,7 @@ export default function StoryCard({ card, stats, isUnlocked, ref }: StoryCardPro
 
 /* -------------------------------------------------------------------------- */
 
-function BigStat({ value, label, accent }: { value: string; label: string; accent?: string }) {
+function BigStat({ value, label, accent }: { value: ReactNode; label: string; accent?: string }) {
   return (
     <div className="rounded-[4cqw] bg-black/20 p-[4.5cqw]">
       <p className="text-[10cqw] leading-none font-black tracking-tight" style={accent ? { color: accent } : undefined}>
@@ -184,17 +255,19 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
   switch (id) {
     case "resumen":
       return (
-        <div className="flex flex-1 flex-col justify-between">
+        <div className="a-stagger flex flex-1 flex-col justify-between">
           <div>
-            <p className="text-[24cqw] leading-[0.85] font-black tracking-tighter">{nf.format(stats.totalMessages)}</p>
+            <p className="text-[24cqw] leading-[0.85] font-black tracking-tighter">
+              <CountUp value={stats.totalMessages} />
+            </p>
             <p className="mt-[2cqw] text-[5.5cqw] font-bold">mensajes enviados</p>
             <p className="mt-[1cqw] text-[3.8cqw] text-white/80">
               desde el {formatDate(stats.firstDate, { day: "numeric", month: "long", year: "numeric" })}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-[3cqw]">
-            <BigStat value={nf.format(stats.daysElapsed)} label="días de historia" accent={accent} />
-            <BigStat value={nf1.format(stats.avgPerDay)} label="mensajes por día" accent={accent} />
+            <BigStat value={<CountUp value={stats.daysElapsed} delay={600} />} label="días de historia" accent={accent} />
+            <BigStat value={<CountUp value={stats.avgPerDay} decimals={1} delay={700} />} label="mensajes por día" accent={accent} />
             <div className="col-span-2 rounded-[4cqw] bg-black/20 px-[4.5cqw] py-[3.5cqw] text-[3.8cqw]">
               Hablaron <b>{nf.format(stats.activeDays)}</b> de {nf.format(stats.daysElapsed)} días (
               {Math.round((stats.activeDays / stats.daysElapsed) * 100)}%)
@@ -207,24 +280,24 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
       const top = stats.participants.slice(0, stats.isGroup ? 3 : 2);
       const colors = ["#ffffff", accent, "#fde68a"];
       return (
-        <div className="flex flex-1 flex-col justify-between gap-[4cqw]">
+        <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           {!stats.isGroup && top.length === 2 ? (
             <div>
               <div className="flex items-end justify-between">
                 <div>
-                  <p className="text-[15cqw] leading-none font-black">{Math.round(top[0].percent)}%</p>
+                  <p className="text-[15cqw] leading-none font-black"><CountUp value={Math.round(top[0].percent)} />%</p>
                   <p className="mt-[1cqw] truncate text-[4.5cqw] font-bold">{firstName(top[0].name)}</p>
                 </div>
                 <div className="text-right">
                   <p className="text-[15cqw] leading-none font-black" style={{ color: accent }}>
-                    {Math.round(top[1].percent)}%
+                    <CountUp value={Math.round(top[1].percent)} />%
                   </p>
                   <p className="mt-[1cqw] truncate text-[4.5cqw] font-bold">{firstName(top[1].name)}</p>
                 </div>
               </div>
               <div className="mt-[4cqw] flex h-[6cqw] overflow-hidden rounded-full bg-black/25">
-                <div className="h-full bg-white" style={{ width: `${top[0].percent}%` }} />
-                <div className="h-full" style={{ width: `${top[1].percent}%`, backgroundColor: accent }} />
+                <div className="a-grow-x h-full bg-white" style={{ width: `${top[0].percent}%`, animationDelay: "0.45s" }} />
+                <div className="a-grow-x h-full" style={{ width: `${top[1].percent}%`, backgroundColor: accent, animationDelay: "0.75s" }} />
               </div>
               <p className="mt-[3cqw] text-[3.8cqw] text-white/85">
                 {nf.format(top[0].messages)} vs {nf.format(top[1].messages)} mensajes
@@ -239,10 +312,13 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
                     <span className="truncate pr-[2cqw]">
                       {i + 1}. {p.name}
                     </span>
-                    <span className="text-[6cqw] font-black">{Math.round(p.percent)}%</span>
+                    <span className="text-[6cqw] font-black"><CountUp value={Math.round(p.percent)} delay={400 + i * 150} />%</span>
                   </div>
                   <div className="mt-[1.2cqw] h-[3.5cqw] overflow-hidden rounded-full bg-black/25">
-                    <div className="h-full rounded-full" style={{ width: `${Math.max(3, p.percent)}%`, backgroundColor: colors[i] }} />
+                    <div
+                      className="a-grow-x h-full rounded-full"
+                      style={{ width: `${Math.max(3, p.percent)}%`, backgroundColor: colors[i], animationDelay: `${0.45 + i * 0.15}s` }}
+                    />
                   </div>
                 </div>
               ))}
@@ -273,7 +349,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
       const list = stats.participants.filter((p) => p.avgResponseMin !== null).slice(0, 3);
       const slow = stats.slowestResponder;
       return (
-        <div className="flex flex-1 flex-col justify-between gap-[4cqw]">
+        <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           <div className="rounded-[5cqw] bg-black/25 p-[5cqw]">
             <p className="text-[3.4cqw] font-semibold tracking-wider uppercase" style={{ color: accent }}>
               👑 Corona del visto
@@ -309,12 +385,15 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
     case "diccionario": {
       const max = stats.topWords[0]?.count ?? 1;
       return (
-        <div className="flex flex-1 flex-col justify-between gap-[4cqw]">
+        <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           <div className="space-y-[2.2cqw]">
             {stats.topWords.length === 0 && <p className="text-[4.5cqw]">No hay suficientes palabras todavía.</p>}
             {stats.topWords.map((w, i) => (
-              <div key={w.word} className="relative overflow-hidden rounded-[3.5cqw] bg-black/20">
-                <div className="absolute inset-y-0 left-0 bg-white/15" style={{ width: `${(w.count / max) * 100}%` }} />
+              <div key={w.word} className="a-slide relative overflow-hidden rounded-[3.5cqw] bg-black/20" style={{ animationDelay: `${0.35 + i * 0.12}s` }}>
+                <div
+                  className="a-grow-x absolute inset-y-0 left-0 bg-white/15"
+                  style={{ width: `${(w.count / max) * 100}%`, animationDelay: `${0.5 + i * 0.12}s` }}
+                />
                 <div className="relative flex items-center justify-between px-[4cqw] py-[2.6cqw]">
                   <span className="truncate pr-[2cqw] text-[6cqw] font-black">
                     <span className="mr-[2cqw] text-[4cqw]" style={{ color: accent }}>
@@ -331,9 +410,11 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
           <div>
             <p className="text-[3.4cqw] font-semibold tracking-wider text-white/80 uppercase">Top emojis</p>
             <div className="mt-[2cqw] grid grid-cols-3 gap-[3cqw]">
-              {(stats.topEmojis.length ? stats.topEmojis : [{ emoji: "🤐", count: 0 }]).map((e) => (
+              {(stats.topEmojis.length ? stats.topEmojis : [{ emoji: "🤐", count: 0 }]).map((e, i) => (
                 <div key={e.emoji} className="flex flex-col items-center rounded-[4cqw] bg-black/20 py-[3cqw]">
-                  <span className="text-[15cqw] leading-none">{e.emoji}</span>
+                  <span className="a-bounce text-[15cqw] leading-none" style={{ animationDelay: `${1 + i * 0.15}s, ${1.7 + i * 0.25}s` }}>
+                    {e.emoji}
+                  </span>
                   <span className="mt-[1.5cqw] text-[3.6cqw] font-bold">{nf.format(e.count)}</span>
                 </div>
               ))}
@@ -346,7 +427,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
     case "vampiro": {
       const max = Math.max(1, ...stats.hourly);
       return (
-        <div className="flex flex-1 flex-col justify-between gap-[4cqw]">
+        <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           <div>
             <p className="text-[3.8cqw] text-white/80">Hora pico</p>
             <p className="text-[19cqw] leading-none font-black tracking-tighter">{formatHour(stats.peakHour)}</p>
@@ -360,10 +441,11 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
               {stats.hourly.map((v, h) => (
                 <div
                   key={h}
-                  className="flex-1 rounded-t-[0.8cqw]"
+                  className="a-grow-y flex-1 rounded-t-[0.8cqw]"
                   style={{
                     height: `${Math.max(3, (v / max) * 100)}%`,
                     backgroundColor: h === stats.peakHour ? accent : "rgba(255,255,255,0.45)",
+                    animationDelay: `${0.5 + h * 0.035}s`,
                   }}
                 />
               ))}
@@ -383,7 +465,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
               {capitalize(formatDate(stats.recordDay.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}
             </p>
             <p className="text-[3.8cqw] text-white/85">
-              <b style={{ color: accent }}>{nf.format(stats.recordDay.count)}</b> mensajes en un solo día
+              <b style={{ color: accent }}><CountUp value={stats.recordDay.count} delay={900} /></b> mensajes en un solo día
             </p>
           </div>
         </div>
@@ -393,9 +475,11 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
     case "diagnostico": {
       const d = stats.diagnosis;
       return (
-        <div className="flex flex-1 flex-col justify-between gap-[4cqw]">
+        <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <span className="text-[30cqw] leading-none">{d.emoji}</span>
+            <span className="a-wiggle text-[30cqw] leading-none" style={{ animationDelay: "0.35s, 1.1s" }}>
+              {d.emoji}
+            </span>
             <p className="mt-[4cqw] text-[11cqw] leading-[0.95] font-black tracking-tight">{d.title}</p>
             <p className="mt-[4cqw] text-[4.3cqw] leading-snug text-white/90">{d.description}</p>
           </div>

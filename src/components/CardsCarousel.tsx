@@ -67,6 +67,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
   const fontCSS = useRef<string | undefined>(undefined);
   const [active, setActive] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const scrollTo = useCallback((index: number) => {
@@ -115,13 +116,26 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
     return fontCSS.current || undefined;
   };
 
+  /** Congela las animaciones (estado final) mientras se capturan las tarjetas. */
+  const withFrozenCards = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    setExporting(true);
+    await new Promise((r) => setTimeout(r, 150));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try {
+      return await fn();
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const downloadOne = async (i: number) => {
     const node = cardRefs.current[i];
     if (!node) return;
     setError(null);
     setBusy(CARDS[i].id);
     try {
-      const blob = await renderCard(node, await getFontCSS());
+      const fonts = await getFontCSS();
+      const blob = await withFrozenCards(() => renderCard(cardRefs.current[i] ?? node, fonts));
       downloadBlob(blob, `ChatRecap-${CARDS[i].index}-${CARDS[i].id}.png`);
     } catch (e) {
       console.error(e);
@@ -138,12 +152,14 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
       const { default: JSZip } = await import("jszip");
       const zip = new JSZip();
       const fonts = await getFontCSS();
-      for (let i = 0; i < CARDS.length; i++) {
-        const node = cardRefs.current[i];
-        if (!node) continue;
-        const blob = await renderCard(node, fonts);
-        zip.file(`ChatRecap-${CARDS[i].index}-${CARDS[i].id}.png`, blob);
-      }
+      await withFrozenCards(async () => {
+        for (let i = 0; i < CARDS.length; i++) {
+          const node = cardRefs.current[i];
+          if (!node) continue;
+          const blob = await renderCard(node, fonts);
+          zip.file(`ChatRecap-${CARDS[i].index}-${CARDS[i].id}.png`, blob);
+        }
+      });
       const content = await zip.generateAsync({ type: "blob" });
       downloadBlob(content, "ChatRecap-Pack.zip");
     } catch (e) {
@@ -194,6 +210,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
                   card={card}
                   stats={stats}
                   isUnlocked={isUnlocked}
+                  animate={i === active && !exporting}
                   ref={(el) => {
                     cardRefs.current[i] = el;
                   }}

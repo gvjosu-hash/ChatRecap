@@ -34,3 +34,92 @@ body {
 .animate-float-in {
   animation: float-in 0.6s ease-out both;
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Animaciones de las historias                                              */
+/*  Sólo corren dentro de .story-anim (tarjeta activa). Sin esa clase, cada   */
+/*  elemento queda en su estado final: así html-to-image exporta la tarjeta   */
+/*  completa, sin capturar fotogramas a medias.                               */
+/* -------------------------------------------------------------------------- */
+
+@keyframes sc-up {
+  from { opacity: 0; transform: translateY(5cqw); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sc-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes sc-pop {
+  0% { opacity: 0; transform: scale(0.6) translateY(3cqw); }
+  60% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes sc-slide {
+  from { opacity: 0; transform: translateX(-8cqw); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sc-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes sc-grow-y {
+  0% { transform: scaleY(0); }
+  70% { transform: scaleY(1.08); }
+  100% { transform: scaleY(1); }
+}
+@keyframes sc-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.2cqw); }
+}
+@keyframes sc-sticker-in {
+  0% { opacity: 0; transform: scale(0) rotate(-40deg); }
+  70% { opacity: 1; transform: scale(1.25) rotate(8deg); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes sc-bounce-in {
+  0% { opacity: 0; transform: scale(0.2); }
+  55% { opacity: 1; transform: scale(1.25); }
+  75% { transform: scale(0.92); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes sc-wiggle {
+  0%, 100% { transform: rotate(0) scale(1); }
+  20% { transform: rotate(-9deg) scale(1.05); }
+  40% { transform: rotate(7deg) scale(1.05); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(2deg); }
+}
+
+.story-anim .a-up { animation: sc-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.story-anim .a-fade { animation: sc-fade 0.8s ease-out both; }
+.story-anim .a-pop { animation: sc-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.story-anim .a-slide { animation: sc-slide 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.story-anim .a-grow-x { transform-origin: left center; animation: sc-grow-x 1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.story-anim .a-grow-y { transform-origin: center bottom; animation: sc-grow-y 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.story-anim .a-sticker {
+  animation:
+    sc-sticker-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both,
+    sc-float 3.4s ease-in-out infinite;
+}
+.story-anim .a-bounce {
+  display: inline-block;
+  animation:
+    sc-bounce-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3) both,
+    sc-float 2.6s ease-in-out infinite;
+}
+.story-anim .a-wiggle {
+  display: inline-block;
+  animation:
+    sc-bounce-in 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.3) both,
+    sc-wiggle 2.8s ease-in-out infinite;
+}
+.story-anim .a-stagger > * { animation: sc-up 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.story-anim .a-stagger > :nth-child(1) { animation-delay: 0.3s; }
+.story-anim .a-stagger > :nth-child(2) { animation-delay: 0.5s; }
+.story-anim .a-stagger > :nth-child(3) { animation-delay: 0.7s; }
+.story-anim .a-stagger > :nth-child(4) { animation-delay: 0.9s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .story-anim * { animation: none !important; }
+}
