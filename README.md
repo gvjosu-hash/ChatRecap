@@ -22,6 +22,7 @@ npm run build   # build de producción
 | `src/lib/whatsappParser.ts` | Parser iOS/Android (12 h y 24 h, multilínea), métricas y diagnóstico |
 | `src/lib/sampleChat.ts` | Chat ficticio Sofía ↔ Mateo (~400 mensajes, determinista) |
 | `src/components/CardsCarousel.tsx` | Carrusel, descarga PNG individual y pack `.ZIP` |
+| `src/components/VideoExporter.tsx` | Exportación de video MP4 cuadro por cuadro |
 | `src/components/StoryCard.tsx` | Diseño de las 6 tarjetas (unidades `cqw`, escalan a cualquier tamaño) |
 
 ## Modo prueba gratis
@@ -35,6 +36,10 @@ NEXT_PUBLIC_FREE_MODE=false
 ## Animaciones
 
 Cada tarjeta se anima al llegar al centro del carrusel: entradas con rebote, números que cuentan, barras que crecen, emojis flotando y stickers. Al exportar, las animaciones se congelan para que los PNG salgan con el diseño final.
+
+## Video (MP4)
+
+Cada tarjeta puede descargarse como video animado (4 s) y también hay un video con las 6 historias seguidas (24 s), ambos en 1080 × 1920 a 24 fps. Se generan en el navegador: las animaciones se avanzan cuadro por cuadro (Web Animations API), cada cuadro se captura con `html-to-image` y se codifica en H.264 con WebCodecs vía [`mediabunny`](https://mediabunny.dev). Si el navegador no puede codificar H.264, se usa WebM (VP9/VP8). Requiere Chrome/Edge, Safari 16.4+ o Firefox 130+.
 
 ## Pagos (sin backend)
 

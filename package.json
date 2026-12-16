@@ -12,6 +12,7 @@
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.2",
     "lucide-react": "^1.93.0",
+    "mediabunny": "^1.66.8",
     "next": "16.5.2",
     "react": "19.3.1",
     "react-dom": "19.3.1"

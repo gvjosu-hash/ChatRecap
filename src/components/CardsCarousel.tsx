@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Download, Loader2, Lock, PackageOpen } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clapperboard, Download, Film, Loader2, Lock, PackageOpen } from "lucide-react";
 import StoryCard, { CARDS } from "@/components/StoryCard";
+import VideoExporter, { type VideoJob } from "@/components/VideoExporter";
 import type { ChatStats } from "@/lib/whatsappParser";
 
 const EXPORT_WIDTH = 1080;
@@ -69,6 +70,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
   const [busy, setBusy] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [videoJob, setVideoJob] = useState<VideoJob | null>(null);
 
   const scrollTo = useCallback((index: number) => {
     const track = trackRef.current;
@@ -107,14 +109,14 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
     return () => window.removeEventListener("keydown", onKey);
   }, [active, scrollTo]);
 
-  const getFontCSS = async () => {
+  const getFontCSS = useCallback(async () => {
     if (fontCSS.current === undefined && cardRefs.current[0]) {
       const { getFontEmbedCSS } = await import("html-to-image");
       await document.fonts.ready;
       fontCSS.current = await getFontEmbedCSS(cardRefs.current[0]).catch(() => "");
     }
     return fontCSS.current || undefined;
-  };
+  }, []);
 
   /** Congela las animaciones (estado final) mientras se capturan las tarjetas. */
   const withFrozenCards = async <T,>(fn: () => Promise<T>): Promise<T> => {
@@ -221,15 +223,28 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
                     <p className="truncate font-semibold text-white">{card.title}</p>
                   </div>
                   {isUnlocked ? (
-                    <button
-                      type="button"
-                      onClick={() => downloadOne(i)}
-                      disabled={busy !== null}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50"
-                    >
-                      {busy === card.id ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
-                      Descargar PNG
-                    </button>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => downloadOne(i)}
+                        disabled={busy !== null}
+                        aria-label={`Descargar PNG de ${card.title}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:opacity-50"
+                      >
+                        {busy === card.id ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
+                        PNG
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setVideoJob({ cardIndexes: [i], filename: `ChatRecap-${card.index}-${card.id}` })}
+                        disabled={busy !== null}
+                        aria-label={`Descargar video de ${card.title}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-fuchsia-500 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-fuchsia-400 disabled:opacity-50"
+                      >
+                        <Film className="size-4" />
+                        Video
+                      </button>
+                    </div>
                   ) : locked ? (
                     <button
                       type="button"
@@ -265,6 +280,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
 
       {isUnlocked && (
         <div className="mt-8 flex flex-col items-center gap-3">
+          <div className="flex flex-col items-center gap-3 sm:flex-row">
           <button
             type="button"
             onClick={downloadAll}
@@ -274,10 +290,23 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
             {busy === "zip" ? <Loader2 className="size-5 animate-spin" /> : <PackageOpen className="size-5" />}
             {busy === "zip" ? "Generando 6 tarjetas en HD…" : "Descargar las 6 tarjetas (.ZIP)"}
           </button>
-          <p className="text-xs text-zinc-500">PNG de 1080 × 1920 px, listos para tus historias.</p>
+          <button
+            type="button"
+            onClick={() => setVideoJob({ cardIndexes: CARDS.map((_, i) => i), filename: "ChatRecap-Historias" })}
+            disabled={busy !== null}
+            className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500 px-7 py-4 text-base font-bold text-white shadow-[0_0_40px_-8px_rgba(217,70,239,0.6)] transition hover:brightness-110 disabled:opacity-60"
+          >
+            <Clapperboard className="size-5" />
+            Video con las 6 historias (MP4)
+          </button>
+          </div>
+          <p className="text-center text-xs text-zinc-500">PNG y video en 1080 × 1920 px, listos para Instagram, TikTok y estados de WhatsApp.</p>
         </div>
       )}
       {error && <p className="mt-4 text-center text-sm text-rose-400">{error}</p>}
+      {videoJob && (
+        <VideoExporter job={videoJob} stats={stats} isUnlocked={isUnlocked} getFontCSS={getFontCSS} onClose={() => setVideoJob(null)} />
+      )}
     </section>
   );
 }

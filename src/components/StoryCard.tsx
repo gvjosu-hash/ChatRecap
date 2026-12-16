@@ -115,14 +115,18 @@ function firstName(name: string) {
 /* ------------------------------ Animaciones ------------------------------ */
 
 const AnimateContext = createContext(false);
+/** Tiempo (s) controlado externamente: lo usa la grabación de video para avanzar cuadro por cuadro. */
+const TimeContext = createContext<number | null>(null);
 
 /** Número que "cuenta" desde 0 cuando la tarjeta se anima. Sin animación muestra el valor final. */
 function CountUp({ value, decimals = 0, delay = 350, duration = 1300 }: { value: number; decimals?: number; delay?: number; duration?: number }) {
   const animate = useContext(AnimateContext);
+  const time = useContext(TimeContext);
   const [current, setCurrent] = useState(animate ? 0 : value);
+  const controlled = time !== null;
 
   useEffect(() => {
-    if (!animate) return;
+    if (!animate || controlled) return;
     let raf = 0;
     const start = performance.now();
     const tick = (t: number) => {
@@ -132,9 +136,13 @@ function CountUp({ value, decimals = 0, delay = 350, duration = 1300 }: { value:
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [animate, value, delay, duration]);
+  }, [animate, controlled, value, delay, duration]);
 
-  const shown = animate ? current : value;
+  let shown = animate ? current : value;
+  if (animate && controlled) {
+    const p = Math.min(1, Math.max(0, (time * 1000 - delay) / duration));
+    shown = value * (1 - Math.pow(1 - p, 3));
+  }
   return <>{decimals > 0 ? nf1.format(Number(shown.toFixed(decimals))) : nf.format(Math.round(shown))}</>;
 }
 
@@ -150,10 +158,12 @@ interface StoryCardProps {
   isUnlocked: boolean;
   /** Reproduce las animaciones (tarjeta activa). En falso se muestra el estado final (export). */
   animate?: boolean;
+  /** Si se define, los contadores siguen este tiempo (segundos) en lugar del reloj real. */
+  time?: number | null;
   ref?: Ref<HTMLDivElement>;
 }
 
-export default function StoryCard({ card, stats, isUnlocked, animate = false, ref }: StoryCardProps) {
+export default function StoryCard({ card, stats, isUnlocked, animate = false, time = null, ref }: StoryCardProps) {
   const blurred = card.locked && !isUnlocked;
   const watermark = !isUnlocked;
 
@@ -165,6 +175,7 @@ export default function StoryCard({ card, stats, isUnlocked, animate = false, re
         className="absolute inset-0 overflow-hidden rounded-[6cqw] text-white"
         style={{ backgroundImage: card.gradient, backgroundColor: "#09090b", fontFamily: "var(--font-display), system-ui, sans-serif" }}
       >
+        <TimeContext.Provider value={time}>
         <AnimateContext.Provider value={animate && !blurred}>
         {/* La key reinicia las animaciones CSS cada vez que la tarjeta se vuelve activa. */}
         <div key={animate ? "anim" : "static"} className={`absolute inset-0 ${animate && !blurred ? "story-anim" : ""}`}>
@@ -223,6 +234,7 @@ export default function StoryCard({ card, stats, isUnlocked, animate = false, re
         </div>
         </div>
         </AnimateContext.Provider>
+        </TimeContext.Provider>
 
         {blurred && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-[3cqw] bg-black/35 p-[10cqw] text-center">
