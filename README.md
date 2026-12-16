@@ -1,0 +1,46 @@
+# ChatRecap
+
+Tu chat de WhatsApp, convertido en historia. Sube un `.txt` o `.zip` exportado desde WhatsApp y obtén 6 tarjetas estilo *Wrapped* (1080 × 1920 px) listas para compartir. **Todo se procesa localmente en el navegador**: el chat nunca sale del dispositivo.
+
+## Stack
+
+Next.js (App Router) · TypeScript · Tailwind CSS · `lucide-react` · `jszip` · `html-to-image`
+
+## Desarrollo
+
+```bash
+npm install
+npm run dev     # http://localhost:3000
+npm run build   # build de producción
+```
+
+## Estructura
+
+| Archivo | Qué hace |
+| --- | --- |
+| `src/app/page.tsx` | Landing, drag & drop, CTA de pago, modal demo y estado desbloqueado |
+| `src/lib/whatsappParser.ts` | Parser iOS/Android (12 h y 24 h, multilínea), métricas y diagnóstico |
+| `src/lib/sampleChat.ts` | Chat ficticio Sofía ↔ Mateo (~400 mensajes, determinista) |
+| `src/components/CardsCarousel.tsx` | Carrusel, descarga PNG individual y pack `.ZIP` |
+| `src/components/StoryCard.tsx` | Diseño de las 6 tarjetas (unidades `cqw`, escalan a cualquier tamaño) |
+
+## Pagos (sin backend)
+
+1. Copia `.env.example` a `.env.local`:
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+2. Pega tu enlace de pago:
+
+   ```env
+   NEXT_PUBLIC_PAYMENT_LINK=https://buy.stripe.com/tu-enlace
+   ```
+
+3. En tu pasarela, configura la URL de éxito como `https://tu-dominio.com/?unlocked=true`.
+4. Reinicia `npm run dev` (o vuelve a desplegar): las variables `NEXT_PUBLIC_*` se incrustan al compilar.
+
+Sin la variable, el botón de compra abre un modal de demostración con **«Simular pago exitoso»**.
+
+> ⚠️ Al no haber backend, el desbloqueo depende sólo del parámetro `?unlocked=true`, así que alguien con conocimientos técnicos podría escribirlo a mano. Es aceptable para un producto de bajo precio; si quieres validarlo, añade un endpoint que verifique la sesión de pago (p. ej. `session_id` de Stripe) antes de desbloquear.
