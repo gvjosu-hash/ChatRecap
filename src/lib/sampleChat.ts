@@ -126,3 +126,66 @@ export function generateSampleChat(): string {
   }
   return out.join("\n");
 }
+
+/* -------------------------------------------------------------------------- */
+/*                    Ejemplo de grupo: "Las Comadres 💅"                      */
+/* -------------------------------------------------------------------------- */
+
+type GroupLine = [who: "V" | "D" | "X" | "A" | "L", text: string];
+
+const GROUP_NAMES = { V: "Valeria", D: "Diego", X: "Ximena", A: "Andrés", L: "Tía Lupe" } as const;
+
+const GROUP_SCENES: GroupLine[][] = [
+  [["V", "OIGAN"], ["V", "chisme nivel dios 👀"], ["X", "cuéntame YA"], ["D", "🍿🍿"], ["V", "audio omitido"], ["A", "NO MANCHES"], ["X", "no puede ser jajajaja"]],
+  [["X", "¿ya supieron lo de Pato?"], ["D", "qué pasó"], ["X", "regresó con su ex 😩"], ["V", "otra vez??"], ["A", "eso ya lo sabíamos todos jaja"], ["V", "neta yo no 👀"]],
+  [["L", "Buenos días familia, Dios los bendiga 🌻"], ["L", "<Multimedia omitido>"], ["V", "buenos días tía ❤️"], ["D", "buen día tía"]],
+  [["D", "<Multimedia omitido>"], ["A", "JAJAJAJA"], ["X", "estoy llorando 😂😂"], ["V", "el de la derecha es Andrés"], ["A", "difamación"]],
+  [["A", "¿y si vamos a la carne asada el sábado?"], ["X", "yo voy"], ["V", "yo llevo las chelas 🍺"], ["D", "a qué hora?"], ["A", "a las 4"], ["D", "llego 6 jaja"]],
+  [["V", "no les he contado lo de mi jefe"], ["X", "chisme??"], ["V", "audio omitido"], ["V", "audio omitido"], ["D", "qué oso jajaja"], ["A", "renuncia ya"]],
+  [["X", "<Multimedia omitido>"], ["X", "miren lo que publicó Sofi 👀"], ["V", "uyyy indirecta"], ["D", "eso es para Mateo seguro"], ["A", "drama drama drama 🍿"]],
+  [["L", "<Multimedia omitido>"], ["L", "Feliz jueves, que tengan un día lleno de bendiciones"], ["X", "gracias tía 🌷"]],
+  [["D", "tengo hambre"], ["A", "tacos?"], ["V", "tacos"], ["X", "tacos 🌮"], ["D", "pido para todos"]],
+  [["A", "quién se acuerda del viaje a Oaxaca"], ["V", "<Multimedia omitido>"], ["X", "ese viaje nos marcó jajaja"], ["D", "nunca más mezcal"]],
+  [["X", "OIGAN no van a creer"], ["D", "qué"], ["X", "audio omitido"], ["V", "QUÉEEE"], ["A", "dicen que ya se casan"], ["V", "pero si se conocieron hace un mes 😂"], ["D", "el amor es así jaja"]],
+  [["V", "sticker omitido"], ["D", "sticker omitido"], ["A", "sticker omitido"], ["X", "ya estuvo de stickers jajaja"]],
+  [["D", "alguien sabe si abren mañana el gym?"], ["A", "tú no vas al gym Diego"], ["D", "pregunto por un amigo"], ["V", "jajajaja"]],
+  [["X", "neta este grupo es mi terapia"], ["V", "y gratis ❤️"], ["A", "aquí cobramos en chismes"], ["D", "pago con memes"], ["D", "<Multimedia omitido>"]],
+  [["A", "fíjate que me contaron algo de Rodrigo"], ["V", "cuenta cuenta 👀"], ["A", "mejor en persona"], ["X", "NO NOS DEJES ASÍ"], ["D", "traición"]],
+  [["V", "quién va a la fiesta de Caro el viernes?"], ["X", "yo"], ["D", "yo"], ["A", "depende del outfit"], ["V", "jajaja ya vas"]],
+  [["L", "Muchachos no olviden que el domingo es la comida en mi casa"], ["V", "ahí estaremos tía 🙌"], ["D", "llevo el postre"], ["A", "yo los refrescos"]],
+  [["X", "<Multimedia omitido>"], ["V", "ESE PERRITO 😍"], ["D", "lo quiero"], ["A", "adóptenlo"]],
+  [["D", "oigan alguien tiene el número del plomero"], ["V", "pregúntale a la tía"], ["L", "Sí mijo, te lo paso"], ["L", "Don Chuy 55 1234 5678"], ["D", "gracias tía ❤️"]],
+  [["A", "jajajaja"], ["X", "jajajajaja"], ["V", "de qué se ríen"], ["D", "ni idea pero jajaja"]],
+  [["V", "audio omitido"], ["X", "audio omitido"], ["A", "audio omitido"], ["D", "ok ya parecen podcast"]],
+  [["X", "chisme rápido antes de dormir"], ["V", "siempre hay tiempo 👀"], ["X", "audio omitido"], ["A", "no puede ser jajaja"], ["D", "mañana me cuentan bien"]],
+];
+
+export function generateGroupSampleChat(): string {
+  const rand = mulberry32(20260301);
+  const start = new Date(2026, 2, 1, 9, 0, 0);
+  const out: string[] = [
+    `${fmt(start)} - Los mensajes y las llamadas están cifrados de extremo a extremo. Nadie fuera de este chat, ni siquiera WhatsApp, puede leerlos ni escucharlos.`,
+    `${fmt(start)} - Valeria creó el grupo "Las Comadres 💅"`,
+  ];
+  const hours = [8, 9, 11, 13, 14, 15, 16, 17, 18, 18, 19, 19, 20, 21, 22, 23];
+  let count = 0;
+  let day = 0;
+  while (count < 450) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + day);
+    const scenes = 1 + Math.floor(rand() * 3);
+    const usedHours = Array.from({ length: scenes }, () => hours[Math.floor(rand() * hours.length)]).sort((a, b) => a - b);
+    for (let i = 0; i < scenes && count < 450; i++) {
+      const scene = GROUP_SCENES[Math.floor(rand() * GROUP_SCENES.length)];
+      const t = new Date(date);
+      t.setHours(usedHours[i], Math.floor(rand() * 50), 0, 0);
+      for (const [who, text] of scene) {
+        out.push(`${fmt(t)} - ${GROUP_NAMES[who]}: ${text}`);
+        count++;
+        t.setTime(t.getTime() + (0.3 + rand() * (rand() < 0.15 ? 40 : 3)) * 60_000);
+      }
+    }
+    day += rand() < 0.2 ? 2 : 1;
+  }
+  return out.join("\n");
+}

@@ -188,6 +188,42 @@ body {
 .story-anim .a-pulse-text { display: inline-block; animation: sc-pulse-text 2.2s ease-in-out infinite; }
 .story-anim .a-halo { animation: sc-halo 3.2s ease-out infinite; }
 
+/* Modo pareja: latido y corazón de fondo. Modo grupo: brinco de fiesta y confeti. */
+.a-confetti,
+.a-heart-bg { opacity: 0; }
+
+@keyframes sc-beat {
+  0%, 40%, 100% { transform: scale(1); }
+  10% { transform: scale(1.09); }
+  20% { transform: scale(0.98); }
+  30% { transform: scale(1.06); }
+}
+@keyframes sc-party {
+  0%, 100% { transform: translateY(0) rotate(0) scale(1); }
+  15% { transform: translateY(-3cqw) rotate(-4deg) scale(1.06, 0.95); }
+  30% { transform: translateY(0) rotate(3deg) scale(0.96, 1.05); }
+  45% { transform: translateY(-1.2cqw) rotate(-2deg); }
+  60% { transform: translateY(0) rotate(0); }
+}
+@keyframes sc-confetti {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); }
+  8% { opacity: 1; }
+  50% { transform: translate3d(5cqw, 95cqw, 0) rotate(380deg); }
+  90% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(-4cqw, 190cqw, 0) rotate(760deg); }
+}
+@keyframes sc-heart-bg {
+  0%, 100% { opacity: 0.55; transform: scale(0.94); }
+  12% { opacity: 1; transform: scale(1.02); }
+  24% { opacity: 0.7; transform: scale(0.97); }
+  36% { opacity: 1; transform: scale(1.01); }
+}
+
+.story-anim .a-beat { animation: sc-beat 1.6s ease-in-out infinite; }
+.story-anim .a-party { animation: sc-party 1.5s cubic-bezier(0.3, 0.7, 0.4, 1.4) infinite; }
+.story-anim .a-confetti { animation-name: sc-confetti; animation-timing-function: linear; animation-iteration-count: infinite; }
+.story-anim .a-heart-bg { animation: sc-heart-bg 1.6s 0.6s ease-in-out infinite both; }
+
 @media (prefers-reduced-motion: reduce) {
   .story-anim * { animation: none !important; }
 }

@@ -2,7 +2,9 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode, type Ref } from "react";
 import { Lock } from "lucide-react";
-import { formatMinutes, type ChatStats } from "@/lib/whatsappParser";
+import { diagnose, formatMinutes, type ChatStats, type RecapMode } from "@/lib/whatsappParser";
+
+export type { RecapMode };
 
 /**
  * Las tarjetas usan unidades de contenedor (cqw) para escalar perfectamente a cualquier
@@ -79,9 +81,9 @@ export const CARDS: CardDefinition[] = [
     locked: true,
   },
   {
-    id: "vampiro",
+    id: "horario",
     index: 6,
-    title: "Horario Vampiro",
+    title: "Su Hora Estelar",
     kicker: "Cuándo hablan",
     gradient:
       "radial-gradient(circle at 100% 0%, rgba(167,139,250,0.55), transparent 45%), radial-gradient(circle at 0% 100%, rgba(99,102,241,0.6), transparent 55%), linear-gradient(165deg, #0f0a2e 0%, #312e81 45%, #4f46e5 75%, #a78bfa 100%)",
@@ -126,6 +128,13 @@ function formatHour(h: number) {
   return `${String(h).padStart(2, "0")}:00`;
 }
 
+/** Títulos largos se achican para caber en una sola línea y no empujar el contenido. */
+function titleSize(title: string) {
+  if (title.length <= 19) return "text-[9.5cqw]";
+  if (title.length <= 22) return "text-[8.4cqw]";
+  return "text-[7.6cqw]";
+}
+
 function capitalize(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -134,9 +143,175 @@ function firstName(name: string) {
   return name.split(/\s+/)[0] ?? name;
 }
 
+/* ------------------------- Horario adaptativo ------------------------- */
+
+export interface HourTheme {
+  from: number;
+  to: number;
+  title: string;
+  kicker: string;
+  line: Record<RecapMode, string>;
+  gradient: string;
+  accent: string;
+  sticker: string;
+}
+
+const g = (a: string, b: string, c: string, d: string, glow: string) =>
+  `radial-gradient(circle at 100% 0%, ${glow}, transparent 45%), radial-gradient(circle at 0% 100%, rgba(255,255,255,0.12), transparent 55%), linear-gradient(165deg, ${a} 0%, ${b} 45%, ${c} 75%, ${d} 100%)`;
+
+export const HOUR_THEMES: HourTheme[] = [
+  {
+    from: 0,
+    to: 4,
+    title: "Horario Vampiro",
+    kicker: "Viven de noche",
+    line: {
+      pareja: "Sus mejores pláticas pasan cuando el mundo duerme.",
+      grupo: "Este grupo cobra vida cuando todos deberían estar dormidos.",
+    },
+    gradient: g("#0f0a2e", "#312e81", "#4f46e5", "#a78bfa", "rgba(167,139,250,0.55)"),
+    accent: "#c4b5fd",
+    sticker: "🦇",
+  },
+  {
+    from: 5,
+    to: 8,
+    title: "Club de Madrugadores",
+    kicker: "Antes que el sol",
+    line: {
+      pareja: "Se dan los buenos días antes que el café.",
+      grupo: "Los buenos días con imagen llegan antes que el sol.",
+    },
+    gradient: g("#1e1b4b", "#be185d", "#f97316", "#fde68a", "rgba(253,186,116,0.6)"),
+    accent: "#fed7aa",
+    sticker: "🌅",
+  },
+  {
+    from: 9,
+    to: 12,
+    title: "Mañanitas de Mensajes",
+    kicker: "Entre junta y junta",
+    line: {
+      pareja: "Entre pendientes y juntas, siempre hay tiempo para escribirse.",
+      grupo: "Oficialmente trabajando, extraoficialmente en el grupo.",
+    },
+    gradient: g("#082f49", "#0369a1", "#0ea5e9", "#fde047", "rgba(253,224,71,0.5)"),
+    accent: "#fef08a",
+    sticker: "☀️",
+  },
+  {
+    from: 13,
+    to: 15,
+    title: "Sobremesa Chismosa",
+    kicker: "La hora de la comida",
+    line: {
+      pareja: "La comida se enfría, pero la plática nunca.",
+      grupo: "La hora de la comida es sagrada… para ponerse al día.",
+    },
+    gradient: g("#450a0a", "#b91c1c", "#ea580c", "#fdba74", "rgba(253,186,116,0.55)"),
+    accent: "#fecaca",
+    sticker: "🍽️",
+  },
+  {
+    from: 16,
+    to: 19,
+    title: "Tardecitas de Café",
+    kicker: "Cafecito y plática",
+    line: {
+      pareja: "Su momento favorito: la tarde, un café y mil cosas que contarse.",
+      grupo: "La tarde es para el cafecito y el chisme del día.",
+    },
+    gradient: g("#1c1008", "#5b3415", "#a16207", "#fde68a", "rgba(253,230,138,0.5)"),
+    accent: "#fde68a",
+    sticker: "☕",
+  },
+  {
+    from: 20,
+    to: 21,
+    title: "Prime Time Nocturno",
+    kicker: "Después de cenar",
+    line: {
+      pareja: "Ya cenaron, ya descansaron: ahora empieza lo bueno.",
+      grupo: "Después de cenar empieza el verdadero show del grupo.",
+    },
+    gradient: g("#1e1b4b", "#6b21a8", "#c026d3", "#f9a8d4", "rgba(249,168,212,0.5)"),
+    accent: "#f5d0fe",
+    sticker: "🍿",
+  },
+  {
+    from: 22,
+    to: 23,
+    title: "Búhos Nocturnos",
+    kicker: "Antes de dormir",
+    line: {
+      pareja: "El último mensaje del día siempre es para el otro.",
+      grupo: "El grupo se pone bueno justo cuando hay que dormir.",
+    },
+    gradient: g("#020617", "#1e3a8a", "#2563eb", "#7dd3fc", "rgba(125,211,252,0.5)"),
+    accent: "#bae6fd",
+    sticker: "🦉",
+  },
+];
+
+export function hourTheme(hour: number): HourTheme {
+  return HOUR_THEMES.find((t) => hour >= t.from && hour <= t.to) ?? HOUR_THEMES[0];
+}
+
+/* ------------------------------ Modos ------------------------------ */
+
+const MODE_TEXT: Record<string, Record<RecapMode, { title?: string; kicker?: string }>> = {
+  resumen: { pareja: { kicker: "Su historia juntos" }, grupo: { kicker: "La historia del grupo" } },
+  balance: {
+    pareja: { title: "¿Quién Escribe Más?", kicker: "El balance de la pareja" },
+    grupo: { title: "El Podio del Grupo", kicker: "Los que más hablan" },
+  },
+  visto: {
+    pareja: { title: "¿Quién Deja en Visto?", kicker: "Tiempos de respuesta" },
+    grupo: { title: "Los Reyes del Visto", kicker: "Tiempos de respuesta" },
+  },
+  inicia: {
+    pareja: { title: "¿Quién Busca a Quién?", kicker: "El primer mensaje" },
+    grupo: { title: "¿Quién Revive el Grupo?", kicker: "Rompe el silencio" },
+  },
+  diccionario: { pareja: { kicker: "Su idioma secreto" }, grupo: { kicker: "El idioma del grupo" } },
+  semana: { pareja: { kicker: "Su día favorito" }, grupo: { kicker: "El día del grupo" } },
+  diagnostico: { pareja: { kicker: "Su arquetipo de pareja" }, grupo: { kicker: "El arquetipo del grupo" } },
+};
+
+export const MODE_STICKER: Record<RecapMode, string> = { pareja: "💞", grupo: "🎉" };
+
+export function defaultMode(stats: ChatStats): RecapMode {
+  return stats.isGroup ? "grupo" : "pareja";
+}
+
+/** Aplica el modo (pareja/grupo) y el horario adaptativo a una tarjeta. */
+export function resolveCard(card: CardDefinition, stats: ChatStats, mode: RecapMode): CardDefinition {
+  const text = MODE_TEXT[card.id]?.[mode] ?? {};
+  let resolved: CardDefinition = { ...card, ...text, stickers: [card.stickers[0], MODE_STICKER[mode]] };
+  if (card.id === "horario") {
+    const t = hourTheme(stats.peakHour);
+    resolved = { ...resolved, title: t.title, kicker: t.kicker, gradient: t.gradient, accent: t.accent, stickers: [t.sticker, MODE_STICKER[mode]] };
+  }
+  return resolved;
+}
+
 /* ------------------------------ Animaciones ------------------------------ */
 
 const AnimateContext = createContext(false);
+const ModeContext = createContext<RecapMode>("pareja");
+
+/** Movimiento propio del modo para los datos protagonistas: latido (pareja) o brinco de fiesta (grupo). */
+function Beat({ children, delay = 1.4 }: { children: ReactNode; delay?: number }) {
+  const mode = useContext(ModeContext);
+  return (
+    <span className={`inline-block ${mode === "pareja" ? "a-beat" : "a-party"}`} style={{ animationDelay: `${delay}s` }}>
+      {children}
+    </span>
+  );
+}
+
+const HEART_PATH = "M12 21s-7.2-4.6-9.6-9.1C.6 8.4 2.6 4.5 6.4 4.5c2.2 0 3.8 1.3 5.6 3.4 1.8-2.1 3.4-3.4 5.6-3.4 3.8 0 5.8 3.9 4 7.4C19.2 16.4 12 21 12 21z";
+const CONFETTI_COLORS = ["#fde047", "#f472b6", "#34d399", "#60a5fa", "#ffffff", "#fb923c"];
 /** Tiempo (s) controlado externamente: lo usa la grabación de video para avanzar cuadro por cuadro. */
 const TimeContext = createContext<number | null>(null);
 
@@ -219,6 +394,15 @@ function Ring({
 const WEEKDAYS_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 const WEEKDAYS_LONG = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
+const CONFETTI = Array.from({ length: 22 }, (_, i) => ({
+  x: (i * 29 + 5) % 97,
+  w: 1.2 + (i % 3) * 0.4,
+  h: i % 4 === 0 ? 1.4 : 2.6,
+  round: i % 4 === 0,
+  dur: 3.2 + ((i * 11) % 6) * 0.45,
+  delay: -((i * 0.83) % 5),
+}));
+
 // Zonas libres de texto: esquina del título y hueco del encabezado.
 const STICKER_SPOTS = [
   { top: "10.5%", right: "6%", size: "11cqw", rotate: 12, delay: 0.5 },
@@ -233,10 +417,14 @@ interface StoryCardProps {
   animate?: boolean;
   /** Si se define, los contadores siguen este tiempo (segundos) en lugar del reloj real. */
   time?: number | null;
+  /** Estilo del recap: animaciones y textos de pareja o de grupo. */
+  mode?: RecapMode;
   ref?: Ref<HTMLDivElement>;
 }
 
-export default function StoryCard({ card, stats, isUnlocked, animate = false, time = null, ref }: StoryCardProps) {
+export default function StoryCard({ card: baseCard, stats, isUnlocked, animate = false, time = null, mode: modeProp, ref }: StoryCardProps) {
+  const mode = modeProp ?? defaultMode(stats);
+  const card = resolveCard(baseCard, stats, mode);
   const blurred = card.locked && !isUnlocked;
   const watermark = !isUnlocked;
 
@@ -248,6 +436,7 @@ export default function StoryCard({ card, stats, isUnlocked, animate = false, ti
         className="absolute inset-0 overflow-hidden rounded-[6cqw] text-white"
         style={{ backgroundImage: card.gradient, backgroundColor: "#09090b", fontFamily: "var(--font-display), system-ui, sans-serif" }}
       >
+        <ModeContext.Provider value={mode}>
         <TimeContext.Provider value={time}>
         <AnimateContext.Provider value={animate && !blurred}>
         {/* La key reinicia las animaciones CSS cada vez que la tarjeta se vuelve activa. */}
@@ -265,23 +454,49 @@ export default function StoryCard({ card, stats, isUnlocked, animate = false, ti
           />
         </div>
 
-        {/* Partículas que suben (invisibles en la imagen fija) */}
+        {/* Partículas del modo (invisibles en la imagen fija): corazones que suben o confeti que cae */}
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-          {PARTICLES.map((pt, i) => (
-            <span
-              key={i}
-              className="a-particle absolute rounded-full"
-              style={{
-                left: `${pt.x}%`,
-                bottom: "-4%",
-                width: `${pt.size}cqw`,
-                height: `${pt.size}cqw`,
-                backgroundColor: i % 3 === 0 ? card.accent : "rgba(255,255,255,0.85)",
-                animationDuration: `${pt.dur}s`,
-                animationDelay: `${pt.delay}s`,
-              }}
-            />
-          ))}
+          {mode === "pareja" ? (
+            <>
+              <svg viewBox="0 0 24 24" className="a-heart-bg absolute top-[18%] left-[-5cqw] size-[110cqw]">
+                <path d={HEART_PATH} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="0.6" />
+              </svg>
+              {PARTICLES.map((pt, i) => (
+                <svg
+                  key={i}
+                  viewBox="0 0 24 24"
+                  className="a-particle absolute"
+                  style={{
+                    left: `${pt.x}%`,
+                    bottom: "-5%",
+                    width: `${pt.size * 2.2}cqw`,
+                    height: `${pt.size * 2.2}cqw`,
+                    animationDuration: `${pt.dur}s`,
+                    animationDelay: `${pt.delay}s`,
+                  }}
+                >
+                  <path d={HEART_PATH} fill={i % 3 === 0 ? card.accent : "rgba(255,255,255,0.85)"} />
+                </svg>
+              ))}
+            </>
+          ) : (
+            CONFETTI.map((c, i) => (
+              <span
+                key={i}
+                className="a-confetti absolute"
+                style={{
+                  left: `${c.x}%`,
+                  top: "-5%",
+                  width: `${c.w}cqw`,
+                  height: `${c.h}cqw`,
+                  borderRadius: c.round ? "999px" : "0.3cqw",
+                  backgroundColor: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+                  animationDuration: `${c.dur}s`,
+                  animationDelay: `${c.delay}s`,
+                }}
+              />
+            ))
+          )}
         </div>
 
         {/* Barra de progreso tipo historia */}
@@ -333,13 +548,16 @@ export default function StoryCard({ card, stats, isUnlocked, animate = false, ti
             <p className="a-up text-[3.8cqw] font-semibold tracking-[0.2em] uppercase" style={{ color: card.accent, animationDelay: "0.1s" }}>
               {card.kicker}
             </p>
-            <h3 className="a-reveal mt-[1.5cqw] text-[9.5cqw] leading-[0.95] font-black tracking-tight" style={{ animationDelay: "0.18s" }}>
+            <h3
+              className={`a-reveal mt-[1.5cqw] leading-[0.95] font-black tracking-tight whitespace-nowrap ${titleSize(card.title)}`}
+              style={{ animationDelay: "0.18s" }}
+            >
               {card.title}
             </h3>
           </div>
 
           <div className="mt-[6cqw] flex min-h-0 flex-1 flex-col overflow-hidden">
-            <CardBody id={card.id} stats={stats} accent={card.accent} />
+            <CardBody id={card.id} stats={stats} accent={card.accent} mode={mode} />
           </div>
 
           {/* Pie */}
@@ -355,6 +573,7 @@ export default function StoryCard({ card, stats, isUnlocked, animate = false, ti
         </div>
         </AnimateContext.Provider>
         </TimeContext.Provider>
+        </ModeContext.Provider>
 
         {blurred && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-[3cqw] bg-black/35 p-[10cqw] text-center">
@@ -383,14 +602,37 @@ function BigStat({ value, label, accent }: { value: ReactNode; label: string; ac
   );
 }
 
-function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent: string }) {
+function BalanceMedia({ stats }: { stats: ChatStats }) {
+  return (
+    <div className="grid grid-cols-2 gap-[3cqw]">
+      <div className="min-w-0 rounded-[4cqw] bg-black/20 p-[4cqw]">
+        <p className="text-[3cqw] font-semibold tracking-wider text-white/75 uppercase">📸 Más multimedia</p>
+        <p className="mt-[1.5cqw] truncate text-[5.5cqw] font-black">{stats.topMediaSender ? firstName(stats.topMediaSender.name) : "Nadie"}</p>
+        <p className="mt-[0.5cqw] text-[3.3cqw] leading-snug text-white/80">
+          {nf.format(stats.topMediaSender?.count ?? 0)} de {nf.format(stats.totalMedia)} archivos
+        </p>
+      </div>
+      <div className="min-w-0 rounded-[4cqw] bg-black/20 p-[4cqw]">
+        <p className="text-[3cqw] font-semibold tracking-wider text-white/75 uppercase">🎙️ Más audios</p>
+        <p className="mt-[1.5cqw] truncate text-[5.5cqw] font-black">{stats.topAudioSender ? firstName(stats.topAudioSender.name) : "Nadie"}</p>
+        <p className="mt-[0.5cqw] text-[3.3cqw] leading-snug text-white/80">
+          {nf.format(stats.topAudioSender?.count ?? 0)} de {nf.format(stats.totalAudios)} notas de voz
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function CardBody({ id, stats, accent, mode }: { id: string; stats: ChatStats; accent: string; mode: RecapMode }) {
   switch (id) {
     case "resumen":
       return (
         <div className="a-stagger flex flex-1 flex-col justify-between">
           <div>
             <p className="text-[24cqw] leading-[0.85] font-black tracking-tighter">
-              <CountUp value={stats.totalMessages} />
+              <Beat delay={1.7}>
+                <CountUp value={stats.totalMessages} />
+              </Beat>
             </p>
             <p className="mt-[2cqw] text-[5.5cqw] font-bold">mensajes enviados</p>
             <p className="mt-[1cqw] text-[3.8cqw] text-white/80">
@@ -413,15 +655,62 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
       );
 
     case "balance": {
-      const top = stats.participants.slice(0, stats.isGroup ? 3 : 2);
+      const podium = mode === "grupo" && stats.participants.length >= 3;
+      const top = stats.participants.slice(0, mode === "grupo" ? 3 : 2);
       const colors = ["#ffffff", accent, "#fde68a"];
+      if (podium) {
+        const order = [1, 0, 2];
+        const heights = ["72%", "100%", "52%"];
+        const medals = ["🥇", "🥈", "🥉"];
+        return (
+          <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
+            <div>
+              <div className="flex h-[66cqw] items-end justify-center gap-[2.5cqw]">
+                {order.map((rank, col) => {
+                  const p = top[rank];
+                  return (
+                    <div key={p.name} className="flex h-full w-[26cqw] flex-col items-center justify-end">
+                      <span className={`text-[7cqw] leading-none ${rank === 0 ? "a-party" : ""}`} style={{ animationDelay: "1.6s" }}>
+                        {medals[rank]}
+                      </span>
+                      <p className="mt-[1cqw] w-full truncate text-center text-[3.8cqw] font-bold">{firstName(p.name)}</p>
+                      <div
+                        className="a-grow-y mt-[1.5cqw] flex w-full flex-col items-center rounded-t-[3cqw] pt-[2.5cqw]"
+                        style={{
+                          height: heights[col],
+                          backgroundColor: rank === 0 ? accent : rank === 1 ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.32)",
+                          color: rank === 0 ? "#2e1065" : "#ffffff",
+                          animationDelay: `${0.4 + col * 0.18}s`,
+                        }}
+                      >
+                        <span className="text-[7cqw] leading-none font-black">
+                          <CountUp value={Math.round(p.percent)} delay={700 + col * 150} />%
+                        </span>
+                        <span className="mt-[1cqw] text-[3cqw] font-semibold opacity-80">{nf.format(p.messages)} msj</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-[2.5cqw] text-center text-[3.6cqw] text-white/85">
+                Top 3 de {stats.participantCount} participantes
+              </p>
+            </div>
+            <BalanceMedia stats={stats} />
+          </div>
+        );
+      }
       return (
         <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
-          {!stats.isGroup && top.length === 2 ? (
+          {top.length === 2 ? (
             <div>
               <div className="flex items-end justify-between">
                 <div>
-                  <p className="text-[15cqw] leading-none font-black"><CountUp value={Math.round(top[0].percent)} />%</p>
+                  <p className="text-[15cqw] leading-none font-black">
+                    <Beat delay={1.5}>
+                      <CountUp value={Math.round(top[0].percent)} />%
+                    </Beat>
+                  </p>
                   <p className="mt-[1cqw] truncate text-[4.5cqw] font-bold">{firstName(top[0].name)}</p>
                 </div>
                 <div className="text-right">
@@ -461,22 +750,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-[3cqw]">
-            <div className="min-w-0 rounded-[4cqw] bg-black/20 p-[4cqw]">
-              <p className="text-[3cqw] font-semibold tracking-wider text-white/75 uppercase">📸 Más multimedia</p>
-              <p className="mt-[1.5cqw] truncate text-[5.5cqw] font-black">{stats.topMediaSender ? firstName(stats.topMediaSender.name) : "Nadie"}</p>
-              <p className="mt-[0.5cqw] text-[3.3cqw] leading-snug text-white/80">
-                {nf.format(stats.topMediaSender?.count ?? 0)} de {nf.format(stats.totalMedia)} archivos
-              </p>
-            </div>
-            <div className="min-w-0 rounded-[4cqw] bg-black/20 p-[4cqw]">
-              <p className="text-[3cqw] font-semibold tracking-wider text-white/75 uppercase">🎙️ Más audios</p>
-              <p className="mt-[1.5cqw] truncate text-[5.5cqw] font-black">{stats.topAudioSender ? firstName(stats.topAudioSender.name) : "Nadie"}</p>
-              <p className="mt-[0.5cqw] text-[3.3cqw] leading-snug text-white/80">
-                {nf.format(stats.topAudioSender?.count ?? 0)} de {nf.format(stats.totalAudios)} notas de voz
-              </p>
-            </div>
-          </div>
+          <BalanceMedia stats={stats} />
         </div>
       );
     }
@@ -490,7 +764,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
             <p className="text-[3.4cqw] font-semibold tracking-wider uppercase" style={{ color: accent }}>
               👑 Corona del visto
             </p>
-            <p className="mt-[1.5cqw] truncate text-[11cqw] leading-none font-black">{slow ? firstName(slow.name) : "—"}</p>
+            <p className="mt-[1.5cqw] truncate text-[10cqw] leading-none font-black">{slow ? firstName(slow.name) : "—"}</p>
             <p className="mt-[2cqw] text-[4cqw] text-white/85">
               tarda en promedio <b className="text-white">{slow ? formatMinutes(slow.avgMin) : "—"}</b> en responder
             </p>
@@ -498,7 +772,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
 
           <div className="space-y-[2.5cqw]">
             {list.map((p) => (
-              <div key={p.name} className="flex items-center justify-between rounded-[3.5cqw] bg-white/10 px-[4.5cqw] py-[3cqw]">
+              <div key={p.name} className="flex items-center justify-between rounded-[3.5cqw] bg-white/10 px-[4.5cqw] py-[2.3cqw]">
                 <span className="truncate pr-[2cqw] text-[4.4cqw] font-bold">{p.name}</span>
                 <span className="text-[5.5cqw] font-black whitespace-nowrap">{formatMinutes(p.avgResponseMin ?? 0)}</span>
               </div>
@@ -560,22 +834,25 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
       );
     }
 
-    case "vampiro": {
+    case "horario": {
       const max = Math.max(1, ...stats.hourly);
       return (
         <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           <div>
             <p className="text-[3.8cqw] text-white/80">Hora pico</p>
-            <p className="a-pulse-text text-[19cqw] leading-none font-black tracking-tighter" style={{ animationDelay: "1.2s" }}>
-              {formatHour(stats.peakHour)}
+            <p className="text-[19cqw] leading-none font-black tracking-tighter">
+              <Beat delay={1.2}>{formatHour(stats.peakHour)}</Beat>
             </p>
             <p className="mt-[1cqw] text-[3.8cqw] text-white/85">
               {nf.format(stats.peakHourCount)} mensajes a esa hora · {Math.round(stats.nightShare * 100)}% de madrugada
             </p>
+            <p className="a-up mt-[2.5cqw] text-[4.4cqw] leading-snug font-semibold" style={{ color: accent, animationDelay: "0.8s" }}>
+              {hourTheme(stats.peakHour).line[mode]}
+            </p>
           </div>
 
           <div className="rounded-[4cqw] bg-black/25 p-[4cqw]">
-            <div className="flex h-[30cqw] items-end gap-[0.7cqw]">
+            <div className="flex h-[25cqw] items-end gap-[0.7cqw]">
               {stats.hourly.map((v, h) => (
                 <div
                   key={h}
@@ -599,7 +876,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
 
           <div className="a-glow rounded-[4cqw] border border-white/25 p-[4.5cqw]">
             <p className="text-[3.4cqw] font-semibold tracking-wider text-white/75 uppercase">📅 Día récord</p>
-            <p className="mt-[1cqw] text-[6.5cqw] leading-tight font-black">
+            <p className="mt-[1cqw] text-[5.4cqw] leading-tight font-black">
               {capitalize(formatDate(stats.recordDay.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}
             </p>
             <p className="text-[3.8cqw] text-white/85">
@@ -620,7 +897,9 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
             <Ring percent={st?.percent ?? 0} size="36cqw" stroke={11} color={accent} delay={0.45}>
               <div>
                 <p className="text-[10cqw] leading-none font-black">
-                  <CountUp value={Math.round(st?.percent ?? 0)} delay={450} />%
+                  <Beat delay={1.9}>
+                    <CountUp value={Math.round(st?.percent ?? 0)} delay={450} />%
+                  </Beat>
                 </p>
                 <p className="text-[2.8cqw] text-white/80">de las veces</p>
               </div>
@@ -677,8 +956,8 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
         <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           <div>
             <p className="text-[3.8cqw] text-white/80">Hablan más los</p>
-            <p className="a-pulse-text text-[16cqw] leading-none font-black tracking-tight" style={{ animationDelay: "1.2s" }}>
-              {WEEKDAYS_LONG[peak]}
+            <p className="text-[16cqw] leading-none font-black tracking-tight">
+              <Beat delay={1.2}>{WEEKDAYS_LONG[peak]}</Beat>
             </p>
             <p className="mt-[1.5cqw] text-[3.8cqw] text-white/85">
               <CountUp value={stats.weekday[peak]} delay={500} /> mensajes · {pct}% de todo el chat
@@ -721,7 +1000,7 @@ function CardBody({ id, stats, accent }: { id: string; stats: ChatStats; accent:
     }
 
     case "diagnostico": {
-      const d = stats.diagnosis;
+      const d = diagnose(stats, mode);
       return (
         <div className="a-stagger flex flex-1 flex-col justify-between gap-[4cqw]">
           <div className="flex flex-1 flex-col items-center justify-center text-center">

@@ -30,6 +30,9 @@ export interface ParticipantStats {
   avgWords: number;
 }
 
+export type RecapMode = "pareja" | "grupo";
+export type TopicId = "love" | "gossip" | "plans" | "food" | "laugh";
+
 export interface Diagnosis {
   id: string;
   emoji: string;
@@ -39,7 +42,7 @@ export interface Diagnosis {
 }
 
 export interface ChatStats {
-  version: 2;
+  version: 3;
   generatedAt: string;
   totalMessages: number;
   firstDate: string; // ISO
@@ -64,6 +67,8 @@ export interface ChatStats {
   peakHour: number;
   peakHourCount: number;
   nightShare: number; // 0..1 mensajes entre 0:00 y 5:59
+  /** Proporción de mensajes de texto que tocan cada tema (0..1). */
+  topics: Record<TopicId, number>;
   recordDay: { date: string; count: number };
   totalConversations: number;
   topStarter: { name: string; count: number; percent: number } | null;
@@ -324,6 +329,8 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
   const words = new Map<string, number>();
   const emojis = new Map<string, number>();
   let totalEmojis = 0;
+  let textMessages = 0;
+  const topicCounts: Record<TopicId, number> = { love: 0, gossip: 0, plans: 0, food: 0, laugh: 0 };
   let totalMedia = 0;
   let totalAudios = 0;
   let longestWait: ChatStats["longestWait"] = null;
@@ -391,6 +398,13 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
       longestMessage = { name: msg.sender, words: wordCount, date: msg.date.toISOString() };
     }
 
+    // Temas
+    textMessages++;
+    const lower = msg.text.toLowerCase();
+    for (const id of Object.keys(TOPIC_PATTERNS) as TopicId[]) {
+      if (TOPIC_PATTERNS[id].test(lower)) topicCounts[id]++;
+    }
+
     // Palabras
     const plain = msg.text
       .toLowerCase()
@@ -451,7 +465,7 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
   }
 
   const statsBase: Omit<ChatStats, "diagnosis"> = {
-    version: 2,
+    version: 3,
     generatedAt: new Date().toISOString(),
     totalMessages: total,
     firstDate: first.toISOString(),
@@ -472,6 +486,9 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
     topWords: topEntries(words, 5).map(([word, count]) => ({ word, count })),
     topEmojis: topEntries(emojis, 3).map(([emoji, count]) => ({ emoji, count })),
     totalEmojis,
+    topics: Object.fromEntries(
+      (Object.keys(topicCounts) as TopicId[]).map((id) => [id, textMessages ? topicCounts[id] / textMessages : 0])
+    ) as Record<TopicId, number>,
     hourly,
     peakHour,
     peakHourCount: hourly[peakHour],
@@ -488,122 +505,264 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
     longestMessage,
   };
 
-  return { ...statsBase, diagnosis: diagnose(statsBase) };
+  return { ...statsBase, diagnosis: diagnose(statsBase, statsBase.isGroup ? "grupo" : "pareja") };
 }
 
 /* -------------------------------------------------------------------------- */
 /*                                 Diagnóstico                                */
 /* -------------------------------------------------------------------------- */
 
-function diagnose(s: Omit<ChatStats, "diagnosis">): Diagnosis {
+const TOPIC_PATTERNS: Record<TopicId, RegExp> = {
+  love: /(?<![\p{L}\p{N}])(te amo|te quiero|te extraño|mi amor|amor|amorcito|bebé|bebe|cariño|corazón|guapa|guapo|hermosa|hermoso|love you|i love|babe)(?![\p{L}\p{N}])|❤|😍|🥰|😘|💕|💖|💞|🫶/u,
+  gossip:
+    /(?<![\p{L}\p{N}])(chisme|chismes|chismoso|chismosa|supiste|ya supieron|entérate|enterate|no manches|neta|qué crees|que crees|adivina|cuéntame|cuentame|cuenten|oigan|drama|salseo|tea|fíjate|fijate|me contaron|dicen que)(?![\p{L}\p{N}])|👀|🍿|☕/u,
+  plans:
+    /(?<![\p{L}\p{N}])(vamos|plan|planes|salimos|salir|quedamos|nos vemos|fiesta|viaje|reunión|reunion|carne asada|cumple|sábado|sabado|viernes|domingo|a qué hora|a que hora|dónde|donde nos)(?![\p{L}\p{N}])/u,
+  food: /(?<![\p{L}\p{N}])(tacos?|pizza|comida|comer|cenar|cena|desayun\w*|almuerzo|hambre|antojo|café|cafe|pastel|helado|chela|cheve|sushi|hamburguesa)(?![\p{L}\p{N}])|🌮|🍕|🍔|☕|🍦|🍣|🍺/u,
+  laugh: /(?<![\p{L}\p{N}])(ja(ja)+j?|jsjs\w*|haha\w*|jeje\w*|lol|xd)(?![\p{L}\p{N}])|😂|🤣|💀/iu,
+};
+
+type Metrics = ReturnType<typeof metricsOf>;
+
+function metricsOf(s: Omit<ChatStats, "diagnosis">) {
   const total = s.totalMessages;
-  const audioRatio = s.totalAudios / total;
-  const mediaRatio = (s.totalMedia - s.totalAudios) / total;
-  const avgResponses = s.participants.filter((p) => p.avgResponseMin !== null).map((p) => p.avgResponseMin as number);
-  const avgResponse = avgResponses.length ? avgResponses.reduce((a, b) => a + b, 0) / avgResponses.length : 999;
-  const balanceGap = s.participants.length >= 2 ? s.participants[0].percent - s.participants[1].percent : 100;
-  const activeRatio = s.activeDays / s.daysElapsed;
-  const emojiRatio = s.totalEmojis / total;
-  const a = s.participants[0]?.name ?? "";
-  const b = s.participants[1]?.name ?? "";
+  const responses = s.participants.filter((p) => p.avgResponseMin !== null).map((p) => p.avgResponseMin as number);
+  const hourShare = (from: number, to: number) => s.hourly.slice(from, to + 1).reduce((a, b) => a + b, 0) / total;
+  const n = Math.max(1, s.participantCount);
+  return {
+    audioRatio: s.totalAudios / total,
+    mediaRatio: (s.totalMedia - s.totalAudios) / total,
+    avgResponse: responses.length ? responses.reduce((a, b) => a + b, 0) / responses.length : 999,
+    balanceGap: s.participants.length >= 2 ? s.participants[0].percent - s.participants[1].percent : 100,
+    topShare: s.participants[0]?.percent ?? 100,
+    fairShare: 100 / n,
+    activeRatio: s.activeDays / s.daysElapsed,
+    emojiRatio: s.totalEmojis / total,
+    morningShare: hourShare(5, 10),
+    afternoonShare: hourShare(16, 19),
+    starterShare: s.topStarter?.percent ?? 50,
+    t: s.topics,
+  };
+}
 
-  const traits: string[] = [];
-  if (activeRatio > 0.7) traits.push("Constancia nivel experto");
-  if (s.nightShare > 0.12) traits.push("Búhos nocturnos");
-  if (audioRatio > 0.06) traits.push("Fans de los audios");
-  if (mediaRatio > 0.08) traits.push("Galería compartida");
-  if (emojiRatio > 0.35) traits.push("Hablan en emojis");
-  if (avgResponse < 5) traits.push("Respuestas al instante");
-  if (balanceGap < 10 && s.participants.length >= 2) traits.push("Balance perfecto");
-  if (s.longestStreak.days >= 14) traits.push(`Racha de ${s.longestStreak.days} días`);
+interface Candidate extends Omit<Diagnosis, "traits"> {
+  score: number;
+}
 
-  const candidates: (Diagnosis & { score: number })[] = [
+function pairCandidates(s: Omit<ChatStats, "diagnosis">, m: Metrics): Candidate[] {
+  const a = s.participants[0]?.name.split(/\s+/)[0] ?? "";
+  const b = s.participants[1]?.name.split(/\s+/)[0] ?? "";
+  const nf = (v: number) => Math.round(v).toLocaleString("es-MX");
+  return [
     {
       id: "24-7",
       emoji: "🔥",
       title: "Relación 24/7",
-      description: s.isGroup
-        ? `Este grupo no conoce el silencio: ${Math.round(s.avgPerDay)} mensajes al día y respuestas en minutos.`
-        : `${a} y ${b} no se sueltan: ${Math.round(s.avgPerDay)} mensajes al día y casi siempre responden en minutos.`,
-      traits,
-      score: (s.avgPerDay >= 30 ? 2 : 0) + (avgResponse < 15 ? 2 : 0) + (activeRatio > 0.8 ? 1 : 0),
+      description: `${a} y ${b} no se sueltan: ${nf(s.avgPerDay)} mensajes al día y respuestas en minutos.`,
+      score: (s.avgPerDay >= 30 ? 2.5 : 0) + (m.avgResponse < 15 ? 1.5 : 0) + (m.activeRatio > 0.8 ? 1 : 0),
     },
     {
-      id: "audios",
+      id: "almas",
+      emoji: "💞",
+      title: "Almas Gemelas del Chat",
+      description: `Escriben casi lo mismo (${nf(s.participants[0]?.percent ?? 50)}% vs ${nf(s.participants[1]?.percent ?? 50)}%) y se contestan rapidísimo. Sincronía total.`,
+      score: (m.balanceGap < 8 ? 2 : 0) + (m.avgResponse < 25 ? 1.5 : 0) + (m.t.love > 0.03 ? 1 : 0),
+    },
+    {
+      id: "cursis",
+      emoji: "🥰",
+      title: "Cursis Oficiales",
+      description: `El ${nf(m.t.love * 100)}% de sus mensajes llevan amor, corazones o un "te quiero". Diabetes nivel: chat.`,
+      score: m.t.love > 0.1 ? 5 : m.t.love > 0.06 ? 3.8 : 0,
+    },
+    {
+      id: "complices",
+      emoji: "🌙",
+      title: "Cómplices de Madrugada",
+      description: `El ${nf(s.nightShare * 100)}% de sus mensajes son entre las 12 y las 6 a.m. Sus mejores pláticas pasan cuando todos duermen.`,
+      score: s.nightShare > 0.25 ? 5 : s.nightShare > 0.15 ? 3.6 : 0,
+    },
+    {
+      id: "podcast",
       emoji: "🎙️",
-      title: "A base de audios",
-      description: `¿Escribir? Para qué. ${s.topAudioSender?.name ?? a} lidera con ${s.topAudioSender?.count ?? 0} notas de voz. Este chat es básicamente un podcast.`,
-      traits,
-      score: audioRatio > 0.12 ? 5 : audioRatio > 0.07 ? 3 : 0,
-    },
-    {
-      id: "madrugada",
-      emoji: "🦇",
-      title: "Chat de madrugada",
-      description: `El ${Math.round(s.nightShare * 100)}% de los mensajes se mandaron entre las 12 y las 6 a.m. Dormir está sobrevalorado.`,
-      traits,
-      score: s.nightShare > 0.25 ? 5 : s.nightShare > 0.15 ? 3 : 0,
+      title: "Podcast de Dos",
+      description: `${s.topAudioSender?.name.split(/\s+/)[0] ?? a} lidera con ${s.topAudioSender?.count ?? 0} notas de voz. Este chat ya merece su propio Spotify.`,
+      score: m.audioRatio > 0.12 ? 5 : m.audioRatio > 0.06 ? 3.5 : 0,
     },
     {
       id: "memes",
       emoji: "🤡",
-      title: s.isGroup ? "Fábrica de memes" : "Dúo de memes",
-      description: `${s.totalMedia - s.totalAudios} fotos, stickers y memes compartidos. Aquí se comunican en formato imagen.`,
-      traits,
-      score: mediaRatio > 0.15 ? 4.5 : mediaRatio > 0.1 ? 2.5 : 0,
+      title: "Dúo de Memes",
+      description: `${s.totalMedia - s.totalAudios} fotos, stickers y memes. Su lenguaje del amor es mandarse cosas graciosas.`,
+      score: m.mediaRatio > 0.15 ? 4.6 : m.mediaRatio > 0.09 ? 3 : 0,
     },
     {
-      id: "monologo",
-      emoji: "🎤",
-      title: "Monólogo con público",
-      description: `${a} escribe el ${Math.round(s.participants[0]?.percent ?? 0)}% del chat. ${s.isGroup ? "El resto" : b} asiente desde las gradas.`,
-      traits,
-      score: balanceGap > 35 ? 4.8 : balanceGap > 25 ? 3 : 0,
+      id: "socios-chisme",
+      emoji: "☕",
+      title: "Socios del Chisme",
+      description: `Si pasa algo, ${a} y ${b} se enteran primero. Su chat es el noticiero no oficial.`,
+      score: m.t.gossip > 0.06 ? 4.6 : m.t.gossip > 0.035 ? 3.2 : 0,
+    },
+    {
+      id: "planes",
+      emoji: "🗓️",
+      title: "Siempre Haciendo Planes",
+      description: `"¿Vamos?", "¿a qué hora?", "nos vemos": el ${nf(m.t.plans * 100)}% del chat es organizar la próxima salida.`,
+      score: m.t.plans > 0.12 ? 4.4 : m.t.plans > 0.08 ? 3 : 0,
+    },
+    {
+      id: "foodies",
+      emoji: "🌮",
+      title: "Foodies de Corazón",
+      description: `Tacos, café, antojos… el ${nf(m.t.food * 100)}% de sus mensajes son de comida. El camino al corazón sí es por el estómago.`,
+      score: m.t.food > 0.1 ? 4.4 : m.t.food > 0.06 ? 3.1 : 0,
+    },
+    {
+      id: "risas",
+      emoji: "😂",
+      title: "Risas Garantizadas",
+      description: `El ${nf(m.t.laugh * 100)}% de los mensajes tienen un "jaja" o un 😂. Juntos todo da risa.`,
+      score: m.t.laugh > 0.3 ? 4.3 : m.t.laugh > 0.2 ? 3 : 0,
+    },
+    {
+      id: "persigue",
+      emoji: "🏃",
+      title: "Uno Persigue, Otro Huye",
+      description: `${s.topStarter?.name.split(/\s+/)[0] ?? a} inicia el ${nf(m.starterShare)}% de las conversaciones. Alguien tiene que mover el chat, ¿no?`,
+      score: m.starterShare > 72 ? 4.5 : m.balanceGap > 30 ? 3.8 : 0,
     },
     {
       id: "paloma",
       emoji: "🕊️",
-      title: "Correo por paloma mensajera",
-      description: `Respuestas promedio de ${formatMinutes(avgResponse)}. Aquí nadie tiene prisa, y está bien.`,
-      traits,
-      score: avgResponse > 180 ? 4.5 : avgResponse > 90 ? 3 : 0,
+      title: "Correo por Paloma Mensajera",
+      description: `Respuestas promedio de ${formatMinutes(m.avgResponse)}. Aquí nadie tiene prisa, y está bien.`,
+      score: m.avgResponse > 180 ? 4.5 : m.avgResponse > 90 ? 3 : 0,
     },
     {
       id: "emoji",
       emoji: "🫶",
-      title: "Idioma oficial: emoji",
+      title: "Idioma Oficial: Emoji",
       description: `${s.totalEmojis.toLocaleString("es-MX")} emojis enviados. Las palabras sobran cuando existe ${s.topEmojis[0]?.emoji ?? "😂"}.`,
-      traits,
-      score: emojiRatio > 0.6 ? 4 : emojiRatio > 0.4 ? 2.5 : 0,
-    },
-    {
-      id: "caos",
-      emoji: "🌪️",
-      title: "Caos organizado",
-      description: `${s.participantCount} personas, ${total.toLocaleString("es-MX")} mensajes y cero orden. El grupo funciona y nadie sabe cómo.`,
-      traits,
-      score: s.isGroup ? 2.2 : 0,
+      score: m.emojiRatio > 0.6 ? 4 : m.emojiRatio > 0.4 ? 2.5 : 0,
     },
     {
       id: "estable",
       emoji: "💫",
-      title: "Conexión estable",
-      description: s.isGroup
-        ? "Un grupo con ritmo propio: constante, equilibrado y siempre con algo que contar."
-        : `${a} y ${b} tienen el ritmo justo: ni mucho, ni poco. Una conversación que siempre vuelve.`,
-      traits,
+      title: "Conexión Estable",
+      description: `${a} y ${b} tienen el ritmo justo: ni mucho, ni poco. Una conversación que siempre vuelve.`,
       score: 1,
     },
   ];
+}
 
-  const best = candidates.sort((x, y) => y.score - x.score)[0];
-  return {
-    id: best.id,
-    emoji: best.emoji,
-    title: best.title,
-    description: best.description,
-    traits: traits.slice(0, 3),
-  };
+function groupCandidates(s: Omit<ChatStats, "diagnosis">, m: Metrics): Candidate[] {
+  const top = s.participants[0]?.name.split(/\s+/)[0] ?? "";
+  const nf = (v: number) => Math.round(v).toLocaleString("es-MX");
+  return [
+    {
+      id: "corporativo-chisme",
+      emoji: "💼",
+      title: "Corporativo del Chisme",
+      description: `Una empresa seria: ${s.totalMessages.toLocaleString("es-MX")} mensajes, cero productividad y todos se enteran de todo. ${top} es el CEO.`,
+      score: (m.t.gossip > 0.05 ? 4.8 : m.t.gossip > 0.025 ? 3.6 : 0) + (s.avgPerDay > 40 ? 0.5 : 0),
+    },
+    {
+      id: "fabrica-memes",
+      emoji: "🤡",
+      title: "Fábrica de Memes",
+      description: `${nf(s.totalMedia - s.totalAudios)} memes, fotos y stickers. La producción no para y nadie pidió calidad.`,
+      score: m.mediaRatio > 0.15 ? 4.6 : m.mediaRatio > 0.09 ? 3.2 : 0,
+    },
+    {
+      id: "radio-pasillo",
+      emoji: "📻",
+      title: "Radio Pasillo",
+      description: `${s.totalAudios.toLocaleString("es-MX")} notas de voz. Este grupo no se lee, se escucha. ${s.topAudioSender?.name.split(/\s+/)[0] ?? top} es el locutor estrella.`,
+      score: m.audioRatio > 0.1 ? 4.7 : m.audioRatio > 0.05 ? 3.3 : 0,
+    },
+    {
+      id: "dictadura",
+      emoji: "👑",
+      title: "La Dictadura del Admin",
+      description: `${top} escribe el ${nf(m.topShare)}% de todo. El resto sólo reacciona y obedece.`,
+      score: s.participantCount >= 3 && m.topShare > 2 * m.fairShare && m.topShare > 35 ? 4.4 : 0,
+    },
+    {
+      id: "fantasma",
+      emoji: "👻",
+      title: "Grupo Fantasma",
+      description: `Sólo hablan ${nf(m.activeRatio * 100)}% de los días. Aparece, revive un ratito… y vuelve a desaparecer.`,
+      score: m.activeRatio < 0.25 || s.avgPerDay < 2 ? 4.2 : 0,
+    },
+    {
+      id: "buhos",
+      emoji: "🦉",
+      title: "Club de Búhos",
+      description: `El ${nf(s.nightShare * 100)}% de los mensajes son de madrugada. Nadie en este grupo tiene horario de sueño.`,
+      score: s.nightShare > 0.22 ? 4.6 : s.nightShare > 0.14 ? 3.2 : 0,
+    },
+    {
+      id: "comite-planes",
+      emoji: "🗓️",
+      title: "Comité de Planes que Nunca se Cumplen",
+      description: `Mil "¿y si vamos…?" y ${nf(m.t.plans * 100)}% del chat organizando. ¿Cuántos se hicieron? Mejor no preguntar.`,
+      score: m.t.plans > 0.1 ? 4.3 : m.t.plans > 0.06 ? 3 : 0,
+    },
+    {
+      id: "buenos-dias",
+      emoji: "🌻",
+      title: "Buenos Días con Imagen",
+      description: `El ${nf(m.morningShare * 100)}% de los mensajes llegan antes de las 11 a.m., con flores y bendiciones incluidas.`,
+      score: m.morningShare > 0.35 ? 4.2 + (m.mediaRatio > 0.08 ? 0.6 : 0) : 0,
+    },
+    {
+      id: "comelones",
+      emoji: "🍕",
+      title: "Grupo de Comelones",
+      description: `El ${nf(m.t.food * 100)}% de los mensajes son de comida. Aquí cualquier excusa es buena para pedir tacos.`,
+      score: m.t.food > 0.08 ? 4.1 : m.t.food > 0.05 ? 2.8 : 0,
+    },
+    {
+      id: "carcajadas",
+      emoji: "😂",
+      title: "Concierto de Carcajadas",
+      description: `${nf(m.t.laugh * 100)}% de los mensajes son "jajaja". Nadie sabe de qué se ríen, pero se ríen juntos.`,
+      score: m.t.laugh > 0.3 ? 4.2 : m.t.laugh > 0.2 ? 2.9 : 0,
+    },
+    {
+      id: "democracia",
+      emoji: "🤝",
+      title: "Democracia Perfecta",
+      description: `Todos hablan casi por igual. Un grupo sano, equilibrado y sospechosamente bien portado.`,
+      score: s.participantCount >= 3 && m.topShare < 1.35 * m.fairShare ? 3.4 : 0,
+    },
+    {
+      id: "caos",
+      emoji: "🌪️",
+      title: "Caos Organizado",
+      description: `${s.participantCount} personas, ${s.totalMessages.toLocaleString("es-MX")} mensajes y cero orden. El grupo funciona y nadie sabe cómo.`,
+      score: 1.5,
+    },
+  ];
+}
+
+export function diagnose(s: Omit<ChatStats, "diagnosis">, mode: RecapMode): Diagnosis {
+  const m = metricsOf(s);
+  const traits: string[] = [];
+  if (m.activeRatio > 0.7) traits.push("Constancia nivel experto");
+  if (s.nightShare > 0.12) traits.push("Búhos nocturnos");
+  if (m.audioRatio > 0.06) traits.push("Fans de los audios");
+  if (m.mediaRatio > 0.08) traits.push("Galería compartida");
+  if (m.t.gossip > 0.03) traits.push("Chisme de calidad");
+  if (m.t.love > 0.05 && mode === "pareja") traits.push("Mucho amor");
+  if (m.t.laugh > 0.2) traits.push("Risa fácil");
+  if (m.avgResponse < 5) traits.push("Respuestas al instante");
+  if (m.balanceGap < 10 && s.participants.length >= 2 && mode === "pareja") traits.push("Balance perfecto");
+  if (s.longestStreak.days >= 14) traits.push(`Racha de ${s.longestStreak.days} días`);
+
+  const candidates = mode === "grupo" ? groupCandidates(s, m) : pairCandidates(s, m);
+  const best = [...candidates].sort((x, y) => y.score - x.score)[0];
+  return { id: best.id, emoji: best.emoji, title: best.title, description: best.description, traits: traits.slice(0, 3) };
 }
 
 /* -------------------------------------------------------------------------- */

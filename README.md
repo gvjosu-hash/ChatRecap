@@ -37,6 +37,15 @@ NEXT_PUBLIC_FREE_MODE=false
 
 Cada tarjeta se anima al llegar al centro del carrusel: entradas con rebote, números que cuentan, barras que crecen, emojis flotando y stickers. Al exportar, las animaciones se congelan para que los PNG salgan con el diseño final.
 
+## Modos: Recap Pareja y Recap Grupo
+
+Los resultados se muestran en uno de dos modos (se elige solo según el número de participantes y se puede cambiar con el selector):
+
+- **Recap Pareja**: corazones que suben, corazón de fondo que late y "latido" en los datos protagonistas; títulos para dos ("¿Quién Busca a Quién?") y arquetipos de pareja (Cursis Oficiales, Cómplices de Madrugada, Podcast de Dos…).
+- **Recap Grupo**: confeti, brincos de fiesta y podio del Top 3; arquetipos de grupo (Corporativo del Chisme, Radio Pasillo, La Dictadura del Admin, Grupo Fantasma…).
+
+La tarjeta de horario se adapta a la hora pico: Horario Vampiro (0–4 h), Club de Madrugadores (5–8), Mañanitas de Mensajes (9–12), Sobremesa Chismosa (13–15), Tardecitas de Café (16–19), Prime Time Nocturno (20–21) y Búhos Nocturnos (22–23), cada una con sus colores y frase.
+
 ## Video (MP4)
 
 Cada tarjeta puede descargarse como video animado (4 s) y también hay un video con las 8 historias seguidas (32 s), ambos en 1080 × 1920 a 24 fps. Se generan en el navegador: las animaciones se avanzan cuadro por cuadro (Web Animations API), cada cuadro se captura con `html-to-image` y se codifica en H.264 con WebCodecs vía [`mediabunny`](https://mediabunny.dev). Si el navegador no puede codificar H.264, se usa WebM (VP9/VP8). Requiere Chrome/Edge, Safari 16.4+ o Firefox 130+.

@@ -13,6 +13,8 @@ import {
   Loader2,
   Lock,
   GraduationCap,
+  Heart,
+  PartyPopper,
   MessageCircleHeart,
   MessageSquare,
   PlayCircle,
@@ -32,7 +34,8 @@ import HeroPreview from "@/components/HeroPreview";
 import { CARDS } from "@/components/StoryCard";
 import Tutorial, { TUTORIAL_KEY } from "@/components/Tutorial";
 import { analyzeChatText, ChatParseError, readChatFile, type ChatStats } from "@/lib/whatsappParser";
-import { generateSampleChat } from "@/lib/sampleChat";
+import { generateGroupSampleChat, generateSampleChat } from "@/lib/sampleChat";
+import { defaultMode, type RecapMode } from "@/components/StoryCard";
 
 const STORAGE_KEY = "chatrecap_data";
 const PRICE_LABEL = "$49 MXN";
@@ -48,7 +51,7 @@ function loadStoredStats(): ChatStats | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ChatStats;
-    return parsed && parsed.version === 2 && Array.isArray(parsed.participants) ? parsed : null;
+    return parsed && parsed.version === 3 && Array.isArray(parsed.participants) ? parsed : null;
   } catch {
     return null;
   }
@@ -138,12 +141,12 @@ export default function Home() {
     [finishAnalysis]
   );
 
-  const loadSample = async () => {
+  const loadSample = async (kind: RecapMode = "pareja") => {
     setError(null);
     setLoading(true);
     await new Promise((r) => setTimeout(r, 350));
     try {
-      finishAnalysis(generateSampleChat());
+      finishAnalysis(kind === "grupo" ? generateGroupSampleChat() : generateSampleChat());
     } finally {
       setLoading(false);
     }
@@ -213,7 +216,7 @@ export default function Home() {
             <Loader2 className="size-8 animate-spin text-zinc-600" />
           </div>
         ) : stats ? (
-          <ResultsView stats={stats} isUnlocked={FREE_MODE || isUnlocked} onReset={reset} onBuy={handleBuy} />
+          <ResultsView key={stats.generatedAt} stats={stats} isUnlocked={FREE_MODE || isUnlocked} onReset={reset} onBuy={handleBuy} />
         ) : (
           <>
             {/* HERO */}
@@ -303,14 +306,24 @@ export default function Home() {
                 )}
 
                 <div className="mt-5 flex flex-col items-center gap-3 sm:flex-row lg:justify-start">
-                  <button
-                    type="button"
-                    onClick={loadSample}
-                    disabled={loading}
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-semibold text-black shadow-lg shadow-white/10 transition hover:-translate-y-0.5 hover:bg-zinc-100 disabled:opacity-50"
-                  >
-                    <Sparkles className="size-4" /> Probar con chat de ejemplo
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => loadSample("pareja")}
+                      disabled={loading}
+                      className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 font-semibold text-black shadow-lg shadow-white/10 transition hover:-translate-y-0.5 hover:bg-zinc-100 disabled:opacity-50"
+                    >
+                      <Heart className="size-4 text-rose-500" /> Ejemplo pareja
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => loadSample("grupo")}
+                      disabled={loading}
+                      className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 font-semibold text-black shadow-lg shadow-white/10 transition hover:-translate-y-0.5 hover:bg-zinc-100 disabled:opacity-50"
+                    >
+                      <PartyPopper className="size-4 text-amber-500" /> Ejemplo grupo
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setShowTutorial(true)}
@@ -403,7 +416,7 @@ export default function Home() {
 
       {stats && !FREE_MODE && !isUnlocked && <UnlockBar onBuy={handleBuy} />}
       {showDemoModal && <DemoPaymentModal onClose={() => setShowDemoModal(false)} onSimulate={simulatePayment} />}
-      {showTutorial && <Tutorial onClose={closeTutorial} onTrySample={stats ? undefined : loadSample} />}
+      {showTutorial && <Tutorial onClose={closeTutorial} onTrySample={stats ? undefined : () => loadSample("pareja")} />}
     </div>
   );
 }
@@ -430,6 +443,7 @@ function ResultsView({
   onReset: () => void;
   onBuy: () => void;
 }) {
+  const [mode, setMode] = useState<RecapMode>(() => defaultMode(stats));
   const names = stats.isGroup ? `Grupo de ${stats.participantCount}` : stats.participants.map((p) => p.name.split(/\s+/)[0]).join(" & ");
   const chips = [
     { icon: MessageSquare, label: `${stats.totalMessages.toLocaleString("es-MX")} mensajes` },
@@ -469,15 +483,45 @@ function ResultsView({
             <Lock className="size-4 text-amber-300" /> 2 de 8 tarjetas gratis
           </span>
         )}
+        <ModeSwitch mode={mode} onChange={setMode} />
         <p className="flex items-center gap-1.5 text-sm text-zinc-500">
           Desliza para ver tus 8 historias <ChevronRight className="swipe-hint size-4" />
         </p>
       </div>
 
       <div className="mt-6">
-        <CardsCarousel stats={stats} isUnlocked={isUnlocked} onUnlockClick={onBuy} />
+        <CardsCarousel stats={stats} mode={mode} isUnlocked={isUnlocked} onUnlockClick={onBuy} />
       </div>
     </section>
+  );
+}
+
+function ModeSwitch({ mode, onChange }: { mode: RecapMode; onChange: (m: RecapMode) => void }) {
+  const options = [
+    { id: "pareja" as const, label: "Recap Pareja", hint: "Corazones que laten y textos para dos", icon: Heart, active: "from-rose-500 to-fuchsia-500" },
+    { id: "grupo" as const, label: "Recap Grupo", hint: "Confeti, podio y arquetipos de grupo", icon: PartyPopper, active: "from-amber-400 to-orange-500" },
+  ];
+  const current = options.find((o) => o.id === mode)!;
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <div className="inline-flex rounded-full bg-zinc-900/80 p-1 ring-1 ring-white/10" role="radiogroup" aria-label="Estilo del recap">
+        {options.map(({ id, label, icon: Icon, active }) => (
+          <button
+            key={id}
+            type="button"
+            role="radio"
+            aria-checked={mode === id}
+            onClick={() => onChange(id)}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition ${
+              mode === id ? `bg-gradient-to-r ${active} text-white shadow-lg` : "text-zinc-400 hover:text-white"
+            }`}
+          >
+            <Icon className={`size-4 ${mode === id ? "animate-pulse" : ""}`} /> {label}
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-zinc-500">{current.hint}</p>
+    </div>
   );
 }
 

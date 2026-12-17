@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Film, Loader2, X } from "lucide-react";
-import StoryCard, { CARDS } from "@/components/StoryCard";
+import StoryCard, { CARDS, type RecapMode } from "@/components/StoryCard";
 import type { ChatStats } from "@/lib/whatsappParser";
 
 /**
@@ -26,6 +26,7 @@ export interface VideoJob {
 
 interface VideoExporterProps {
   job: VideoJob;
+  mode: RecapMode;
   stats: ChatStats;
   isUnlocked: boolean;
   getFontCSS: () => Promise<string | undefined>;
@@ -36,7 +37,7 @@ type Phase = "preparing" | "recording" | "done" | "error" | "unsupported";
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
-export default function VideoExporter({ job, stats, isUnlocked, getFontCSS, onClose }: VideoExporterProps) {
+export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS, onClose }: VideoExporterProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const cancelled = useRef(false);
   const [cardPos, setCardPos] = useState(0);
@@ -196,7 +197,7 @@ export default function VideoExporter({ job, stats, isUnlocked, getFontCSS, onCl
           {phase === "done" && result ? (
             <video src={result.url} className="aspect-[9/16] w-full rounded-2xl bg-black" autoPlay loop muted playsInline controls />
           ) : (
-            <StoryCard key={card.id} card={card} stats={stats} isUnlocked={isUnlocked} animate time={time} ref={cardRef} />
+            <StoryCard key={card.id} card={card} mode={mode} stats={stats} isUnlocked={isUnlocked} animate time={time} ref={cardRef} />
           )}
         </div>
 

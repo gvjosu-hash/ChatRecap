@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Clapperboard, Download, Film, Loader2, Lock, PackageOpen } from "lucide-react";
-import StoryCard, { CARDS } from "@/components/StoryCard";
+import StoryCard, { CARDS, resolveCard, type RecapMode } from "@/components/StoryCard";
 import VideoExporter, { type VideoJob } from "@/components/VideoExporter";
 import type { ChatStats } from "@/lib/whatsappParser";
 
@@ -10,6 +10,7 @@ const EXPORT_WIDTH = 1080;
 const EXPORT_HEIGHT = 1920;
 
 interface CardsCarouselProps {
+  mode: RecapMode;
   stats: ChatStats;
   isUnlocked: boolean;
   onUnlockClick: () => void;
@@ -62,7 +63,7 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: CardsCarouselProps) {
+export default function CardsCarousel({ stats, isUnlocked, onUnlockClick, mode }: CardsCarouselProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
   const fontCSS = useRef<string | undefined>(undefined);
@@ -209,6 +210,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
                 }`}
               >
                 <StoryCard
+                  mode={mode}
                   card={card}
                   stats={stats}
                   isUnlocked={isUnlocked}
@@ -220,7 +222,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
                 <div className="mt-4 flex items-center justify-between gap-3 px-1">
                   <div className="min-w-0">
                     <p className="text-xs text-zinc-500">Tarjeta {card.index} de {CARDS.length}</p>
-                    <p className="truncate font-semibold text-white">{card.title}</p>
+                    <p className="truncate font-semibold text-white">{resolveCard(card, stats, mode).title}</p>
                   </div>
                   {isUnlocked ? (
                     <div className="flex shrink-0 gap-2">
@@ -305,7 +307,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
       )}
       {error && <p className="mt-4 text-center text-sm text-rose-400">{error}</p>}
       {videoJob && (
-        <VideoExporter job={videoJob} stats={stats} isUnlocked={isUnlocked} getFontCSS={getFontCSS} onClose={() => setVideoJob(null)} />
+        <VideoExporter job={videoJob} mode={mode} stats={stats} isUnlocked={isUnlocked} getFontCSS={getFontCSS} onClose={() => setVideoJob(null)} />
       )}
     </section>
   );
