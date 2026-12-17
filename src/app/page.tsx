@@ -547,9 +547,9 @@ function ResultsView({
             </span>
           ))}
         </div>
-        {isUnlocked ? (
+        {FREE_MODE ? null : isUnlocked ? (
           <span className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-4 py-1.5 text-sm font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-            <CheckCircle2 className="size-4" /> {FREE_MODE ? "Modo prueba gratis · todo desbloqueado" : "Pase ilimitado activo · recaps sin límite"}
+            <CheckCircle2 className="size-4" /> Pase ilimitado activo · recaps sin límite
           </span>
         ) : (
           <span className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-1.5 text-sm text-zinc-300 ring-1 ring-white/10">
