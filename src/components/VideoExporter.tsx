@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { Film, Loader2, X } from "lucide-react";
+import { createPortal, flushSync } from "react-dom";
+import { Check, Film, Loader2, Music, Pause, Play, VolumeX, X } from "lucide-react";
 import StoryCard, { CARDS, type RecapMode } from "@/components/StoryCard";
 import type { ChatStats } from "@/lib/whatsappParser";
+import { loadMusicChoice, MUSIC_KEY, MUSIC_TRACKS, renderMusic, type MusicId } from "@/lib/music";
 
 /**
  * Exporta tarjetas animadas a video (MP4 H.264, o WebM como respaldo) 100% en el navegador.
@@ -12,6 +13,7 @@ import type { ChatStats } from "@/lib/whatsappParser";
  * Cómo funciona: en lugar de grabar la pantalla en tiempo real (lo que daría saltos),
  * se pausan todas las animaciones CSS y se avanzan cuadro por cuadro con la Web Animations API.
  * Cada cuadro se captura con html-to-image y se codifica con WebCodecs vía mediabunny.
+ * La música elegida se recorta a la duración del video, con entrada y salida suaves.
  */
 
 const VIDEO_WIDTH = 1080;
@@ -33,7 +35,7 @@ interface VideoExporterProps {
   onClose: () => void;
 }
 
-type Phase = "preparing" | "recording" | "done" | "error" | "unsupported";
+type Phase = "choose" | "preparing" | "recording" | "done" | "error" | "unsupported";
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -43,11 +45,15 @@ export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS
   const [cardPos, setCardPos] = useState(0);
   const [time, setTime] = useState(0);
   const [progress, setProgress] = useState(0);
-  const [phase, setPhase] = useState<Phase>("preparing");
+  const [phase, setPhase] = useState<Phase>("choose");
+  const [music, setMusic] = useState<MusicId>(loadMusicChoice);
+  const [started, setStarted] = useState(false);
+  const [noAudio, setNoAudio] = useState(false);
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<{ url: string; name: string; size: number } | null>(null);
 
   useEffect(() => {
+    if (!started) return;
     cancelled.current = false;
     let objectUrl: string | null = null;
 
@@ -78,7 +84,31 @@ export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS
       });
       const source = new mb.CanvasSource(canvas, { codec, bitrate: mb.QUALITY_HIGH, keyFrameInterval: 1 });
       output.addVideoTrack(source, { frameRate: FPS });
+
+      // Música de fondo (opcional): AAC en MP4, Opus como respaldo.
+      const duration = SECONDS_PER_CARD * job.cardIndexes.length;
+      const track = MUSIC_TRACKS.find((t) => t.id === music);
+      let audio: { source: InstanceType<typeof mb.AudioBufferSource>; buffer: AudioBuffer } | null = null;
+      if (track) {
+        const audioCodec = await mb.getFirstEncodableAudioCodec(isMp4 ? ["aac", "opus"] : ["opus"], {
+          numberOfChannels: 2,
+          sampleRate: 44_100,
+        });
+        const buffer = audioCodec ? await renderMusic(track.src, duration).catch(() => null) : null;
+        if (audioCodec && buffer) {
+          const audioSource = new mb.AudioBufferSource({ codec: audioCodec, quality: mb.QUALITY_HIGH });
+          output.addAudioTrack(audioSource);
+          audio = { source: audioSource, buffer };
+        } else {
+          setNoAudio(true);
+        }
+      }
+
       await output.start();
+      if (audio) {
+        await audio.source.add(audio.buffer);
+        audio.source.close();
+      }
 
       const fontEmbedCSS = await getFontCSS();
       const framesPerCard = FPS * SECONDS_PER_CARD;
@@ -159,7 +189,42 @@ export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS
       cancelled.current = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [job, getFontCSS]);
+  }, [job, getFontCSS, started, music]);
+
+  // Vista previa de la canción en el selector.
+  const previewRef = useRef<HTMLAudioElement | null>(null);
+  const [previewing, setPreviewing] = useState<MusicId | null>(null);
+  const stopPreview = () => {
+    previewRef.current?.pause();
+    previewRef.current = null;
+    setPreviewing(null);
+  };
+  useEffect(() => () => previewRef.current?.pause(), []);
+  const togglePreview = (id: MusicId, src: string) => {
+    if (previewing === id) return stopPreview();
+    stopPreview();
+    const audio = new Audio(src);
+    audio.onended = () => setPreviewing(null);
+    void audio.play().catch(() => setPreviewing(null));
+    previewRef.current = audio;
+    setPreviewing(id);
+  };
+
+  const start = () => {
+    stopPreview();
+    try {
+      localStorage.setItem(MUSIC_KEY, music);
+    } catch {
+      /* sin localStorage */
+    }
+    setPhase("preparing");
+    setStarted(true);
+  };
+
+  const musicOptions = [
+    { id: "none" as const, name: "Sin música", src: null },
+    ...MUSIC_TRACKS.map((t) => ({ id: t.id, name: t.name, src: t.src as string | null })),
+  ];
 
   const card = CARDS[job.cardIndexes[cardPos] ?? 0];
   const canShare = typeof navigator !== "undefined" && "canShare" in navigator;
@@ -175,7 +240,8 @@ export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS
     }
   };
 
-  return (
+  // Portal al <body>: un ancestro con transform (animación de entrada) rompería el position: fixed.
+  return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
       <div className="relative w-full max-w-sm rounded-3xl border border-white/10 bg-zinc-900 p-6 shadow-2xl">
         <button
@@ -189,13 +255,72 @@ export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS
 
         <p className="flex items-center gap-2 font-semibold text-white">
           <Film className="size-5 text-fuchsia-400" />
-          {phase === "done" ? "¡Tu video está listo!" : job.cardIndexes.length > 1 ? "Creando tu video de historias" : "Creando tu video"}
+          {phase === "choose"
+            ? "Elige la música de tu video"
+            : phase === "done"
+              ? "¡Tu video está listo!"
+              : job.cardIndexes.length > 1
+                ? "Creando tu video de historias"
+                : "Creando tu video"}
         </p>
 
+        {phase === "choose" && (
+          <div className="mt-5">
+            <div className="flex flex-col gap-2" role="radiogroup" aria-label="Música del video">
+              {musicOptions.map((opt) => {
+                const selected = music === opt.id;
+                return (
+                  <div
+                    key={opt.id}
+                    className={`flex items-center gap-3 rounded-2xl border p-3 transition ${
+                      selected ? "border-fuchsia-400/70 bg-fuchsia-500/10" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setMusic(opt.id)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      <span
+                        className={`grid size-9 shrink-0 place-items-center rounded-xl ${
+                          selected ? "bg-gradient-to-br from-fuchsia-500 to-violet-500 text-white" : "bg-white/10 text-zinc-400"
+                        }`}
+                      >
+                        {opt.src ? <Music className="size-4" /> : <VolumeX className="size-4" />}
+                      </span>
+                      <span className="truncate text-sm font-semibold text-white">{opt.name}</span>
+                      {selected && <Check className="ml-auto size-4 shrink-0 text-fuchsia-300" />}
+                    </button>
+                    {opt.src && (
+                      <button
+                        type="button"
+                        onClick={() => togglePreview(opt.id, opt.src!)}
+                        aria-label={previewing === opt.id ? `Pausar ${opt.name}` : `Escuchar ${opt.name}`}
+                        className="grid size-9 shrink-0 place-items-center rounded-full bg-white text-black transition hover:bg-zinc-200"
+                      >
+                        {previewing === opt.id ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <button
+              type="button"
+              onClick={start}
+              className="mt-5 w-full rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500 py-3 font-bold text-white shadow-lg shadow-fuchsia-500/25 transition hover:brightness-110"
+            >
+              Crear video
+            </button>
+          </div>
+        )}
+
         {/* Vista previa de la tarjeta que se está grabando */}
-        <div className="mx-auto mt-5 w-[min(62vw,230px)]">
+        <div className={`mx-auto mt-5 w-[min(62vw,230px)] ${phase === "choose" ? "hidden" : ""}`}>
           {phase === "done" && result ? (
-            <video src={result.url} className="aspect-[9/16] w-full rounded-2xl bg-black" autoPlay loop muted playsInline controls />
+            <video src={result.url} className="aspect-[9/16] w-full rounded-2xl bg-black" autoPlay loop playsInline controls />
           ) : (
             <StoryCard key={card.id} card={card} mode={mode} stats={stats} isUnlocked={isUnlocked} animate time={time} ref={cardRef} />
           )}
@@ -219,6 +344,11 @@ export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS
           </div>
         )}
 
+        {phase === "done" && noAudio && (
+          <p className="mt-4 rounded-2xl bg-amber-500/10 p-3 text-center text-xs text-amber-200">
+            Tu navegador no pudo agregar la música, así que el video quedó sin sonido.
+          </p>
+        )}
         {phase === "done" && result && (
           <div className="mt-5 flex flex-col gap-2">
             <a
@@ -250,5 +380,7 @@ export default function VideoExporter({ job, mode, stats, isUnlocked, getFontCSS
         )}
       </div>
     </div>
+  ,
+    document.body
   );
 }

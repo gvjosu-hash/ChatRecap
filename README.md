@@ -56,6 +56,8 @@ La tarjeta de horario se adapta a la hora pico: Horario Vampiro (0–4 h), Club 
 
 Cada tarjeta puede descargarse como video animado (4 s) y también hay un video con las 8 historias seguidas (32 s), ambos en 1080 × 1920 a 24 fps. Se generan en el navegador: las animaciones se avanzan cuadro por cuadro (Web Animations API), cada cuadro se captura con `html-to-image` y se codifica en H.264 con WebCodecs vía [`mediabunny`](https://mediabunny.dev). Si el navegador no puede codificar H.264, se usa WebM (VP9/VP8). Requiere Chrome/Edge, Safari 16.4+ o Firefox 130+.
 
+**Música:** antes de grabar, el usuario elige *Sin música* o una de las canciones de `public/music/` (recortadas a 40 s), con botón para escucharlas. La canción se recorta a la duración del video con entrada y salida suaves y se codifica en AAC (Opus si el navegador no tiene AAC). Para agregar otra canción, súbela a `public/music/` y añádela a `MUSIC_TRACKS` en `src/lib/music.ts`.
+
 ## Periodo: todo el tiempo o sólo el año
 
 Arriba del carrusel se elige **Todo el tiempo** o **Solo 2026** (el año del último mensaje del chat). El chat se analiza una vez por cada periodo al subirlo, así que cambiar es instantáneo. En modo anual las tarjetas muestran la etiqueta del año y «mensajes enviados en 2026». Si el chat entero ya es de ese año, o ese año tiene menos de 20 mensajes, el selector lo indica.
