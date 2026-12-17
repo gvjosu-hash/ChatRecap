@@ -14,6 +14,11 @@ npm run dev     # http://localhost:3000
 npm run build   # build de producción
 ```
 
+## Despliegue en Vercel
+
+- La rama **`main`** es la de producción: cada cambio en `main` actualiza la dirección pública (Vercel → *Settings → Environments → Production → Branch Tracking* debe decir `main`).
+- Las demás ramas generan vistas previas, protegidas con inicio de sesión de Vercel (*Standard Protection*). Comparte siempre la dirección corta de producción (`*.vercel.app` sin `-git-` ni letras al azar), y usa esa misma en Stripe.
+
 ## Estructura
 
 | Archivo | Qué hace |
