@@ -949,9 +949,13 @@ function CardBody({ id, stats, accent, mode }: { id: string; stats: ChatStats; a
 
           <div className="a-glow rounded-[4cqw] border border-white/25 p-[4.5cqw]">
             <p className="text-[3.4cqw] font-semibold tracking-wider text-white/75 uppercase">📅 Día récord</p>
-            <p className="mt-[1cqw] text-[5.4cqw] leading-tight font-black">
-              {capitalize(formatDate(stats.recordDay.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}
-            </p>
+            <FitText
+              as="p"
+              text={capitalize(formatDate(stats.recordDay.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}
+              base={5.4}
+              min={3.4}
+              className="mt-[1cqw] leading-tight font-black"
+            />
             <p className="text-[3.8cqw] text-white/85">
               <b style={{ color: accent }}><CountUp value={stats.recordDay.count} delay={900} /></b> mensajes en un solo día
             </p>
