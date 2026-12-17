@@ -123,3 +123,89 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .story-anim * { animation: none !important; }
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Landing: aurora, tarjetas flotantes y tutorial                            */
+/* -------------------------------------------------------------------------- */
+
+@keyframes aurora {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(6%, -4%) scale(1.08); }
+  66% { transform: translate(-5%, 5%) scale(0.95); }
+}
+.aurora-blob { animation: aurora 18s ease-in-out infinite; }
+
+@keyframes hero-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
+}
+.hero-float { animation: hero-float 6s ease-in-out infinite; }
+
+@keyframes shimmer {
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+}
+.text-shimmer {
+  background-size: 200% auto;
+  animation: shimmer 6s linear infinite;
+}
+
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+/* Tutorial */
+.tut-scene { animation: sc-fade 0.4s ease-out both; }
+.tut-text { animation: sc-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes tut-menu { 0% { opacity: 0; transform: scale(0.8) translateY(-6px); } 100% { opacity: 1; transform: none; } }
+.tut-menu { transform-origin: top right; animation: tut-menu 0.45s 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+
+@keyframes tut-highlight {
+  0%, 100% { background: rgba(255, 255, 255, 0.04); }
+  50% { background: rgba(52, 211, 153, 0.45); }
+}
+.tut-highlight { animation: tut-highlight 1.4s 0.8s ease-in-out infinite; }
+
+@keyframes tut-drop {
+  0% { opacity: 0; transform: translateY(-20px) rotate(-8deg); }
+  20% { opacity: 1; transform: translateY(0) rotate(-4deg); }
+  55% { opacity: 1; transform: translateY(70px) rotate(0); }
+  70%, 100% { opacity: 0; transform: translateY(80px) scale(0.6); }
+}
+.tut-drop { animation: tut-drop 2.6s ease-in-out infinite; }
+
+@keyframes tut-zone {
+  0%, 50%, 100% { transform: scale(1); }
+  62% { transform: scale(1.05); background: rgba(52, 211, 153, 0.25); }
+}
+.tut-zone { animation: tut-zone 2.6s ease-in-out infinite; }
+
+@keyframes tut-swipe {
+  0%, 15% { transform: translateX(98px); }
+  40%, 55% { transform: translateX(0); }
+  80%, 100% { transform: translateX(-98px); }
+}
+.tut-swipe-track { animation: tut-swipe 3.6s cubic-bezier(0.6, 0, 0.3, 1) infinite alternate; }
+
+@keyframes tut-hand {
+  0%, 15% { transform: translate(30px, 0); opacity: 0.9; }
+  40%, 55% { transform: translate(-30px, -4px); opacity: 1; }
+  80%, 100% { transform: translate(-80px, 0); opacity: 0.9; }
+}
+.tut-hand { animation: tut-hand 3.6s cubic-bezier(0.6, 0, 0.3, 1) infinite alternate; }
+
+.tut-pop { animation: sc-bounce-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+@keyframes tut-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+.tut-bob { animation: tut-bob 1.2s ease-in-out infinite; }
+
+@keyframes swipe-hint { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+.swipe-hint { animation: swipe-hint 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob, .hero-float, .text-shimmer, [class*="tut-"], .swipe-hint { animation: none !important; }
+}
