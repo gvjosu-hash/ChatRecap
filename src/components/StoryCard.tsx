@@ -610,6 +610,9 @@ export default function StoryCard({ card: baseCard, stats, isUnlocked, animate =
             <span className="flex items-center gap-[1.6cqw]">
               <span className="grid size-[6cqw] place-items-center rounded-[1.8cqw] bg-white text-[3.6cqw] font-black text-black">C</span>
               ChatRecap
+              {stats.periodYear !== null && (
+                <span className="rounded-[1.2cqw] bg-white/20 px-[1.6cqw] py-[0.3cqw] font-black tracking-normal">{stats.periodYear}</span>
+              )}
             </span>
             <span className="rounded-full bg-black/25 px-[2.6cqw] py-[1cqw] text-[3cqw]">
               {String(card.index).padStart(2, "0")} / {String(CARDS.length).padStart(2, "0")}
@@ -707,9 +710,13 @@ function CardBody({ id, stats, accent, mode }: { id: string; stats: ChatStats; a
                 <CountUp value={stats.totalMessages} />
               </Beat>
             </p>
-            <p className="mt-[2cqw] text-[5.5cqw] font-bold">mensajes enviados</p>
+            <p className="mt-[2cqw] text-[5.5cqw] font-bold">
+              mensajes enviados{stats.periodYear !== null ? ` en ${stats.periodYear}` : ""}
+            </p>
             <p className="mt-[1cqw] text-[3.8cqw] text-white/80">
-              desde el {formatDate(stats.firstDate, { day: "numeric", month: "long", year: "numeric" })}
+              {stats.periodYear !== null ? "del " : "desde el "}
+              {formatDate(stats.firstDate, { day: "numeric", month: "long", year: stats.periodYear !== null ? undefined : "numeric" })}
+              {stats.periodYear !== null && ` al ${formatDate(stats.lastDate, { day: "numeric", month: "long" })}`}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-[3cqw]">

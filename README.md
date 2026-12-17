@@ -18,7 +18,8 @@ npm run build   # build de producción
 
 | Archivo | Qué hace |
 | --- | --- |
-| `src/app/page.tsx` | Landing, drag & drop, CTA de pago, modal demo y estado desbloqueado |
+| `src/app/page.tsx` | Landing, drag & drop, selector de periodo, pase ilimitado (compra, verificación y recuperación) |
+| `src/app/api/pass/route.ts` | Verifica con Stripe que el pase se pagó (por sesión o por correo) |
 | `src/lib/whatsappParser.ts` | Parser iOS/Android (12 h y 24 h, multilínea), métricas y diagnóstico |
 | `src/lib/sampleChat.ts` | Chat ficticio Sofía ↔ Mateo (~400 mensajes, determinista) |
 | `src/components/CardsCarousel.tsx` | Carrusel, descarga PNG individual y pack `.ZIP` |
@@ -50,23 +51,35 @@ La tarjeta de horario se adapta a la hora pico: Horario Vampiro (0–4 h), Club 
 
 Cada tarjeta puede descargarse como video animado (4 s) y también hay un video con las 8 historias seguidas (32 s), ambos en 1080 × 1920 a 24 fps. Se generan en el navegador: las animaciones se avanzan cuadro por cuadro (Web Animations API), cada cuadro se captura con `html-to-image` y se codifica en H.264 con WebCodecs vía [`mediabunny`](https://mediabunny.dev). Si el navegador no puede codificar H.264, se usa WebM (VP9/VP8). Requiere Chrome/Edge, Safari 16.4+ o Firefox 130+.
 
-## Pagos (sin backend)
+## Periodo: todo el tiempo o sólo el año
 
-1. Copia `.env.example` a `.env.local`:
+Arriba del carrusel se elige **Todo el tiempo** o **Solo 2026** (el año del último mensaje del chat). El chat se analiza una vez por cada periodo al subirlo, así que cambiar es instantáneo. En modo anual las tarjetas muestran la etiqueta del año y «mensajes enviados en 2026». Si el chat entero ya es de ese año, o ese año tiene menos de 20 mensajes, el selector lo indica.
 
-   ```bash
-   cp .env.example .env.local
+## Pase ilimitado ($40 MXN, pago único)
+
+Un solo pago desbloquea **todos los recaps que el usuario quiera** en ese dispositivo (HD, sin marca de agua, PNG, ZIP y video). El pago se verifica en el servidor con Stripe (`src/app/api/pass/route.ts`); los chats nunca se envían, sólo el id de la sesión de pago o el correo.
+
+1. En [Stripe](https://dashboard.stripe.com) crea un producto «ChatRecap · Pase ilimitado» de **$40 MXN, pago único**, y un **Payment Link** para él.
+2. En el Payment Link → *Después del pago* → *No mostrar página de confirmación* → *Redirigir a tu sitio*, pon:
+
+   ```
+   https://TU-DOMINIO/?session_id={CHECKOUT_SESSION_ID}
    ```
 
-2. Pega tu enlace de pago:
+   (Stripe reemplaza `{CHECKOUT_SESSION_ID}` automáticamente.)
+3. En Vercel → *Settings → Environment Variables* añade:
 
-   ```env
-   NEXT_PUBLIC_PAYMENT_LINK=https://buy.stripe.com/tu-enlace
-   ```
+   | Variable | Valor |
+   | --- | --- |
+   | `NEXT_PUBLIC_PAYMENT_LINK` | `https://buy.stripe.com/...` (tu Payment Link) |
+   | `STRIPE_SECRET_KEY` | tu clave secreta `sk_live_...` (mejor una *restricted key* con permiso de **lectura** en Checkout Sessions) |
+   | `STRIPE_PAYMENT_LINK_ID` | opcional: el id `plink_...` del enlace, para aceptar sólo ese producto |
+   | `NEXT_PUBLIC_FREE_MODE` | `false` (para empezar a cobrar) |
 
-3. En tu pasarela, configura la URL de éxito como `https://tu-dominio.com/?unlocked=true`.
-4. Reinicia `npm run dev` (o vuelve a desplegar): las variables `NEXT_PUBLIC_*` se incrustan al compilar.
+4. Vuelve a desplegar.
 
-Sin la variable, el botón de compra abre un modal de demostración con **«Simular pago exitoso»**.
+Flujo: el usuario toca «Obtener pase por $40 MXN» → paga en Stripe → vuelve a `/?session_id=cs_...` → el servidor confirma con Stripe que está pagado → el pase se guarda en el navegador y todos los recaps quedan desbloqueados. Si cambia de celular o borra los datos del navegador, usa **«¿Ya pagaste?» → Recuperar mi compra** con el correo con el que pagó.
 
-> ⚠️ Al no haber backend, el desbloqueo depende sólo del parámetro `?unlocked=true`, así que alguien con conocimientos técnicos podría escribirlo a mano. Es aceptable para un producto de bajo precio; si quieres validarlo, añade un endpoint que verifique la sesión de pago (p. ej. `session_id` de Stripe) antes de desbloquear.
+Sin `NEXT_PUBLIC_PAYMENT_LINK`, el botón abre un modal de demostración con **«Simular pago exitoso»** (activa un pase de prueba local).
+
+> Nota: como todo se procesa en el navegador, el pase vive en el dispositivo; alguien con conocimientos técnicos podría activarlo a mano desde las herramientas de desarrollador. Para un producto de $40 es un equilibrio razonable entre simplicidad y protección: ya no basta con escribir `?unlocked=true` en la URL.

@@ -42,8 +42,10 @@ export interface Diagnosis {
 }
 
 export interface ChatStats {
-  version: 3;
+  version: 4;
   generatedAt: string;
+  /** Año analizado (sólo mensajes de ese año) o null = todo el tiempo. */
+  periodYear: number | null;
   totalMessages: number;
   firstDate: string; // ISO
   lastDate: string; // ISO
@@ -308,7 +310,7 @@ function topEntries(map: Map<string, number>, n: number) {
   return [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, n);
 }
 
-export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
+export function analyzeMessages(messages: ParsedMessage[], periodYear: number | null = null): ChatStats {
   const total = messages.length;
   const first = messages[0].date;
   const last = messages[messages.length - 1].date;
@@ -465,8 +467,9 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
   }
 
   const statsBase: Omit<ChatStats, "diagnosis"> = {
-    version: 3,
+    version: 4,
     generatedAt: new Date().toISOString(),
+    periodYear,
     totalMessages: total,
     firstDate: first.toISOString(),
     lastDate: last.toISOString(),
@@ -780,6 +783,38 @@ export function formatMinutes(min: number): string {
 
 export function analyzeChatText(raw: string): ChatStats {
   return analyzeMessages(parseWhatsAppChat(raw));
+}
+
+/** Mínimo de mensajes en el año para que valga la pena un recap anual. */
+const MIN_YEAR_MESSAGES = 20;
+
+export type RecapPeriod = "all" | "year";
+
+/** Resultado del análisis: recap de todo el chat y, si aplica, del último año. */
+export interface RecapBundle {
+  version: 4;
+  id: string;
+  /** Año del último mensaje del chat (p. ej. 2026). */
+  year: number;
+  all: ChatStats;
+  /** Sólo mensajes de `year`; null si ese año casi no hay mensajes. */
+  yearStats: ChatStats | null;
+  /** true si todo el chat ya cae dentro de `year` (ambos recaps son iguales). */
+  yearIsWhole: boolean;
+}
+
+export function analyzeChatBundle(raw: string): RecapBundle {
+  const messages = parseWhatsAppChat(raw);
+  const year = messages[messages.length - 1].date.getFullYear();
+  const inYear = messages.filter((m) => m.date.getFullYear() === year);
+  const yearIsWhole = inYear.length === messages.length;
+  const all = analyzeMessages(messages);
+  const yearStats = yearIsWhole
+    ? { ...all, periodYear: year }
+    : inYear.length >= MIN_YEAR_MESSAGES
+      ? analyzeMessages(inYear, year)
+      : null;
+  return { version: 4, id: all.generatedAt, year, all, yearStats, yearIsWhole };
 }
 
 /** Extrae el .txt de un archivo .zip (exportación de iPhone / Android con multimedia). */
