@@ -98,7 +98,7 @@ function ArtShare() {
       {[
         { icon: ImageIcon, label: "PNG en HD", cls: "bg-white text-black" },
         { icon: Film, label: "Video animado", cls: "bg-fuchsia-500 text-white" },
-        { icon: PackageOpen, label: "Pack de 6 (.ZIP)", cls: "bg-emerald-400 text-black" },
+        { icon: PackageOpen, label: "Pack de 8 (.ZIP)", cls: "bg-emerald-400 text-black" },
       ].map(({ icon: Icon, label, cls }, i) => (
         <div key={label} className={`tut-pop flex w-full items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold shadow-lg ${cls}`} style={{ animationDelay: `${i * 0.18}s` }}>
           <Icon className="size-4" /> {label}
@@ -134,11 +134,11 @@ const STEPS: Step[] = [
   },
   {
     badge: "Paso 3",
-    title: "Desliza tus 6 historias",
+    title: "Desliza tus 8 historias",
     text: (
       <>
-        Usa las flechas o desliza con el dedo para ver tu resumen, quién escribe más, el rey del visto, sus palabras, su horario y su
-        diagnóstico.
+        Usa las flechas o desliza con el dedo para ver tu resumen, quién escribe más, el rey del visto, quién empieza, sus palabras, su horario, su
+        semana y su diagnóstico.
       </>
     ),
     art: <ArtSwipe />,

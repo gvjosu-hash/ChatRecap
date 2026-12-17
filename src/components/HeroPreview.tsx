@@ -10,7 +10,7 @@ export default function HeroPreview() {
   const stats = useMemo(() => analyzeChatText(generateSampleChat()), []);
   const layout = [
     { card: CARDS[1], className: "-translate-x-[58%] -rotate-[11deg] scale-[0.86]", delay: "0s", z: "z-0" },
-    { card: CARDS[5], className: "translate-x-[58%] rotate-[11deg] scale-[0.86]", delay: "-2s", z: "z-0" },
+    { card: CARDS[CARDS.length - 1], className: "translate-x-[58%] rotate-[11deg] scale-[0.86]", delay: "-2s", z: "z-0" },
     { card: CARDS[0], className: "", delay: "-1s", z: "z-10" },
   ];
 

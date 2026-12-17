@@ -16,7 +16,7 @@ const display = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: "ChatRecap — Tu chat de WhatsApp, convertido en historia",
   description:
-    "Sube tu chat exportado de WhatsApp y genera 6 tarjetas estilo Wrapped. 100% privado: todo se procesa localmente en tu navegador.",
+    "Sube tu chat exportado de WhatsApp y genera 8 tarjetas estilo Wrapped. 100% privado: todo se procesa localmente en tu navegador.",
 };
 
 export const viewport: Viewport = {

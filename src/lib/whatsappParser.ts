@@ -24,6 +24,10 @@ export interface ParticipantStats {
   /** Promedio de respuesta en minutos (null si nunca respondió dentro de la ventana). */
   avgResponseMin: number | null;
   responses: number;
+  /** Conversaciones que inició (primer mensaje tras ≥ 6 h de silencio). */
+  starts: number;
+  /** Promedio de palabras por mensaje de texto. */
+  avgWords: number;
 }
 
 export interface Diagnosis {
@@ -35,7 +39,7 @@ export interface Diagnosis {
 }
 
 export interface ChatStats {
-  version: 1;
+  version: 2;
   generatedAt: string;
   totalMessages: number;
   firstDate: string; // ISO
@@ -61,6 +65,13 @@ export interface ChatStats {
   peakHourCount: number;
   nightShare: number; // 0..1 mensajes entre 0:00 y 5:59
   recordDay: { date: string; count: number };
+  totalConversations: number;
+  topStarter: { name: string; count: number; percent: number } | null;
+  longestStreak: { days: number; start: string; end: string };
+  /** Mensajes por día de la semana: índice 0 = lunes … 6 = domingo. */
+  weekday: number[];
+  peakWeekday: number;
+  longestMessage: { name: string; words: number; date: string } | null;
   diagnosis: Diagnosis;
 }
 
@@ -279,6 +290,7 @@ function normalizeLaugh(w: string): string {
 }
 
 const RESPONSE_WINDOW_MIN = 12 * 60;
+const CONVERSATION_GAP_MIN = 6 * 60;
 
 function dayKey(d: Date): string {
   const y = d.getFullYear();
@@ -300,7 +312,13 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
   const startOfLast = new Date(last.getFullYear(), last.getMonth(), last.getDate());
   const daysElapsed = Math.round((startOfLast.getTime() - startOfFirst.getTime()) / 86_400_000) + 1;
 
-  const perSender = new Map<string, { messages: number; media: number; audios: number; responseSum: number; responses: number }>();
+  const perSender = new Map<
+    string,
+    { messages: number; media: number; audios: number; responseSum: number; responses: number; starts: number; words: number; textMsgs: number }
+  >();
+  const weekday = new Array<number>(7).fill(0);
+  let totalConversations = 0;
+  let longestMessage: ChatStats["longestMessage"] = null;
   const perDay = new Map<string, number>();
   const hourly = new Array<number>(24).fill(0);
   const words = new Map<string, number>();
@@ -314,7 +332,7 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
     const msg = messages[i];
     let s = perSender.get(msg.sender);
     if (!s) {
-      s = { messages: 0, media: 0, audios: 0, responseSum: 0, responses: 0 };
+      s = { messages: 0, media: 0, audios: 0, responseSum: 0, responses: 0, starts: 0, words: 0, textMsgs: 0 };
       perSender.set(msg.sender, s);
     }
     s.messages++;
@@ -330,6 +348,13 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
     const key = dayKey(msg.date);
     perDay.set(key, (perDay.get(key) ?? 0) + 1);
     hourly[msg.date.getHours()]++;
+    weekday[(msg.date.getDay() + 6) % 7]++;
+
+    // Inicio de conversación: primer mensaje o tras ≥ 6 h de silencio.
+    if (i === 0 || msg.date.getTime() - messages[i - 1].date.getTime() >= CONVERSATION_GAP_MIN * 60_000) {
+      s.starts++;
+      totalConversations++;
+    }
 
     // Tiempo de respuesta: sólo cuando cambia el remitente y la pausa es < 12 h.
     if (i > 0) {
@@ -358,6 +383,14 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
       }
     }
 
+    // Longitud del mensaje
+    const wordCount = msg.text.split(/\s+/).filter(Boolean).length;
+    s.words += wordCount;
+    s.textMsgs++;
+    if (!longestMessage || wordCount > longestMessage.words) {
+      longestMessage = { name: msg.sender, words: wordCount, date: msg.date.toISOString() };
+    }
+
     // Palabras
     const plain = msg.text
       .toLowerCase()
@@ -379,6 +412,8 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
       audios: s.audios,
       avgResponseMin: s.responses > 0 ? s.responseSum / s.responses : null,
       responses: s.responses,
+      starts: s.starts,
+      avgWords: s.textMsgs > 0 ? s.words / s.textMsgs : 0,
     }))
     .sort((a, b) => b.messages - a.messages);
 
@@ -396,8 +431,27 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
   const nightCount = hourly.slice(0, 6).reduce((a, b) => a + b, 0);
   const [recordKey, recordCount] = topEntries(perDay, 1)[0];
 
+  const starter = [...participants].sort((a, b) => b.starts - a.starts)[0];
+
+  // Racha más larga de días consecutivos con mensajes.
+  const days = [...perDay.keys()].sort();
+  let streak = { days: 1, start: days[0], end: days[0] };
+  let runStart = days[0];
+  let runLen = 1;
+  for (let k = 1; k < days.length; k++) {
+    const prev = new Date(`${days[k - 1]}T12:00:00`).getTime();
+    const cur = new Date(`${days[k]}T12:00:00`).getTime();
+    if (Math.round((cur - prev) / 86_400_000) === 1) {
+      runLen++;
+    } else {
+      runStart = days[k];
+      runLen = 1;
+    }
+    if (runLen > streak.days) streak = { days: runLen, start: runStart, end: days[k] };
+  }
+
   const statsBase: Omit<ChatStats, "diagnosis"> = {
-    version: 1,
+    version: 2,
     generatedAt: new Date().toISOString(),
     totalMessages: total,
     firstDate: first.toISOString(),
@@ -423,6 +477,15 @@ export function analyzeMessages(messages: ParsedMessage[]): ChatStats {
     peakHourCount: hourly[peakHour],
     nightShare: nightCount / total,
     recordDay: { date: recordKey, count: recordCount },
+    totalConversations,
+    topStarter:
+      starter && totalConversations > 0
+        ? { name: starter.name, count: starter.starts, percent: (starter.starts / totalConversations) * 100 }
+        : null,
+    longestStreak: streak,
+    weekday,
+    peakWeekday: weekday.indexOf(Math.max(...weekday)),
+    longestMessage,
   };
 
   return { ...statsBase, diagnosis: diagnose(statsBase) };
@@ -452,6 +515,7 @@ function diagnose(s: Omit<ChatStats, "diagnosis">): Diagnosis {
   if (emojiRatio > 0.35) traits.push("Hablan en emojis");
   if (avgResponse < 5) traits.push("Respuestas al instante");
   if (balanceGap < 10 && s.participants.length >= 2) traits.push("Balance perfecto");
+  if (s.longestStreak.days >= 14) traits.push(`Racha de ${s.longestStreak.days} días`);
 
   const candidates: (Diagnosis & { score: number })[] = [
     {

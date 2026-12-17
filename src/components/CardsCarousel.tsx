@@ -219,7 +219,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
                 />
                 <div className="mt-4 flex items-center justify-between gap-3 px-1">
                   <div className="min-w-0">
-                    <p className="text-xs text-zinc-500">Tarjeta {card.index} de 6</p>
+                    <p className="text-xs text-zinc-500">Tarjeta {card.index} de {CARDS.length}</p>
                     <p className="truncate font-semibold text-white">{card.title}</p>
                   </div>
                   {isUnlocked ? (
@@ -288,7 +288,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
             className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 px-7 py-4 text-base font-bold text-black shadow-[0_0_40px_-8px_rgba(74,222,128,0.6)] transition hover:brightness-110 disabled:opacity-60"
           >
             {busy === "zip" ? <Loader2 className="size-5 animate-spin" /> : <PackageOpen className="size-5" />}
-            {busy === "zip" ? "Generando 6 tarjetas en HD…" : "Descargar las 6 tarjetas (.ZIP)"}
+            {busy === "zip" ? "Generando 8 tarjetas en HD…" : "Descargar las 8 tarjetas (.ZIP)"}
           </button>
           <button
             type="button"
@@ -297,7 +297,7 @@ export default function CardsCarousel({ stats, isUnlocked, onUnlockClick }: Card
             className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-fuchsia-500 to-violet-500 px-7 py-4 text-base font-bold text-white shadow-[0_0_40px_-8px_rgba(217,70,239,0.6)] transition hover:brightness-110 disabled:opacity-60"
           >
             <Clapperboard className="size-5" />
-            Video con las 6 historias (MP4)
+            Video con las 8 historias (MP4)
           </button>
           </div>
           <p className="text-center text-xs text-zinc-500">PNG y video en 1080 × 1920 px, listos para Instagram, TikTok y estados de WhatsApp.</p>

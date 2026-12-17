@@ -1,6 +1,6 @@
 # ChatRecap
 
-Tu chat de WhatsApp, convertido en historia. Sube un `.txt` o `.zip` exportado desde WhatsApp y obtén 6 tarjetas estilo *Wrapped* (1080 × 1920 px) listas para compartir. **Todo se procesa localmente en el navegador**: el chat nunca sale del dispositivo.
+Tu chat de WhatsApp, convertido en historia. Sube un `.txt` o `.zip` exportado desde WhatsApp y obtén 8 tarjetas estilo *Wrapped* (1080 × 1920 px) listas para compartir. **Todo se procesa localmente en el navegador**: el chat nunca sale del dispositivo.
 
 ## Stack
 
@@ -23,11 +23,11 @@ npm run build   # build de producción
 | `src/lib/sampleChat.ts` | Chat ficticio Sofía ↔ Mateo (~400 mensajes, determinista) |
 | `src/components/CardsCarousel.tsx` | Carrusel, descarga PNG individual y pack `.ZIP` |
 | `src/components/VideoExporter.tsx` | Exportación de video MP4 cuadro por cuadro |
-| `src/components/StoryCard.tsx` | Diseño de las 6 tarjetas (unidades `cqw`, escalan a cualquier tamaño) |
+| `src/components/StoryCard.tsx` | Diseño de las 8 tarjetas (unidades `cqw`, escalan a cualquier tamaño) |
 
 ## Modo prueba gratis
 
-Por defecto la app está en **modo prueba**: las 6 tarjetas desbloqueadas, sin marca de agua ni barra de pago. Para activar el cobro, define en Vercel (o en `.env.local`):
+Por defecto la app está en **modo prueba**: las 8 tarjetas desbloqueadas, sin marca de agua ni barra de pago. Para activar el cobro, define en Vercel (o en `.env.local`):
 
 ```env
 NEXT_PUBLIC_FREE_MODE=false
@@ -39,7 +39,7 @@ Cada tarjeta se anima al llegar al centro del carrusel: entradas con rebote, nú
 
 ## Video (MP4)
 
-Cada tarjeta puede descargarse como video animado (4 s) y también hay un video con las 6 historias seguidas (24 s), ambos en 1080 × 1920 a 24 fps. Se generan en el navegador: las animaciones se avanzan cuadro por cuadro (Web Animations API), cada cuadro se captura con `html-to-image` y se codifica en H.264 con WebCodecs vía [`mediabunny`](https://mediabunny.dev). Si el navegador no puede codificar H.264, se usa WebM (VP9/VP8). Requiere Chrome/Edge, Safari 16.4+ o Firefox 130+.
+Cada tarjeta puede descargarse como video animado (4 s) y también hay un video con las 8 historias seguidas (32 s), ambos en 1080 × 1920 a 24 fps. Se generan en el navegador: las animaciones se avanzan cuadro por cuadro (Web Animations API), cada cuadro se captura con `html-to-image` y se codifica en H.264 con WebCodecs vía [`mediabunny`](https://mediabunny.dev). Si el navegador no puede codificar H.264, se usa WebM (VP9/VP8). Requiere Chrome/Edge, Safari 16.4+ o Firefox 130+.
 
 ## Pagos (sin backend)
 

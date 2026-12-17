@@ -48,7 +48,7 @@ function loadStoredStats(): ChatStats | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ChatStats;
-    return parsed && parsed.version === 1 && Array.isArray(parsed.participants) ? parsed : null;
+    return parsed && parsed.version === 2 && Array.isArray(parsed.participants) ? parsed : null;
   } catch {
     return null;
   }
@@ -223,7 +223,7 @@ export default function Home() {
                   <ShieldCheck className="size-3.5 text-emerald-300" /> 100% privado · se procesa en tu dispositivo
                 </p>
                 <p className="mb-5 hidden items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-xs font-medium text-zinc-300 ring-1 ring-white/10 md:inline-flex">
-                  <Sparkles className="size-3.5 text-amber-300" /> Tu Wrapped de WhatsApp · 6 historias en PNG y video
+                  <Sparkles className="size-3.5 text-amber-300" /> Tu Wrapped de WhatsApp · 8 historias en PNG y video
                 </p>
                 <h1 className="font-heading text-[2.7rem] leading-[1] font-extrabold tracking-tight text-white sm:text-6xl lg:text-[4.2rem]">
                   Tu chat de WhatsApp,{" "}
@@ -373,13 +373,13 @@ export default function Home() {
 
             {/* LO QUE VAS A DESCUBRIR */}
             <section className="mt-20 sm:mt-28">
-              <SectionTitle kicker="Tus 6 historias" title="Lo que vas a descubrir" />
-              <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <SectionTitle kicker="Tus 8 historias" title="Lo que vas a descubrir" />
+              <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {CARDS.map((card) => (
                   <div key={card.id} className="relative overflow-hidden rounded-3xl p-5 text-white" style={{ backgroundImage: card.gradient }}>
                     <span className="absolute top-3 right-3 text-2xl">{card.stickers[0]}</span>
                     <p className="text-[11px] font-semibold tracking-widest uppercase" style={{ color: card.accent }}>
-                      0{card.index} · {card.kicker}
+                      {String(card.index).padStart(2, "0")} · {card.kicker}
                     </p>
                     <p className="font-heading mt-6 text-lg leading-tight font-extrabold sm:text-xl">{card.title}</p>
                   </div>
@@ -466,11 +466,11 @@ function ResultsView({
           </span>
         ) : (
           <span className="inline-flex items-center gap-2 rounded-full bg-white/5 px-4 py-1.5 text-sm text-zinc-300 ring-1 ring-white/10">
-            <Lock className="size-4 text-amber-300" /> 2 de 6 tarjetas gratis
+            <Lock className="size-4 text-amber-300" /> 2 de 8 tarjetas gratis
           </span>
         )}
         <p className="flex items-center gap-1.5 text-sm text-zinc-500">
-          Desliza para ver tus 6 historias <ChevronRight className="swipe-hint size-4" />
+          Desliza para ver tus 8 historias <ChevronRight className="swipe-hint size-4" />
         </p>
       </div>
 
@@ -490,7 +490,7 @@ function UnlockBar({ onBuy }: { onBuy: () => void }) {
             <Lock className="size-5 text-black" />
           </span>
           <p className="text-[13px] leading-snug text-zinc-200 sm:text-base">
-            <b className="text-white">Desbloquea las 6 tarjetas en HD y sin marca de agua</b> — {PRICE_LABEL}{" "}
+            <b className="text-white">Desbloquea las 8 tarjetas en HD y sin marca de agua</b> — {PRICE_LABEL}{" "}
             <span className="text-zinc-400">(Pago único)</span>
           </p>
         </div>
@@ -529,7 +529,7 @@ function DemoPaymentModal({ onClose, onSimulate }: { onClose: () => void; onSimu
         </p>
         <div className="mt-5 rounded-2xl bg-black/40 p-4 text-sm">
           <div className="flex justify-between text-zinc-300">
-            <span>ChatRecap · 6 tarjetas HD</span>
+            <span>ChatRecap · 8 tarjetas HD</span>
             <span className="font-semibold text-white">{PRICE_LABEL}</span>
           </div>
           <p className="mt-1 text-xs text-zinc-500">Pago único · sin suscripción</p>
