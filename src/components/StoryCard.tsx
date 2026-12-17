@@ -1,6 +1,16 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode, type Ref } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+} from "react";
 import { Lock } from "lucide-react";
 import { diagnose, formatMinutes, type ChatStats, type RecapMode } from "@/lib/whatsappParser";
 
@@ -128,11 +138,73 @@ function formatHour(h: number) {
   return `${String(h).padStart(2, "0")}:00`;
 }
 
-/** Títulos largos se achican para caber en una sola línea y no empujar el contenido. */
-function titleSize(title: string) {
-  if (title.length <= 19) return "text-[9.5cqw]";
-  if (title.length <= 22) return "text-[8.4cqw]";
-  return "text-[7.6cqw]";
+/**
+ * Texto que mide su tamaño real dentro de la tarjeta y reduce la fuente
+ * (en cqw, para que escale igual en vivo, PNG y video) hasta caber en
+ * `maxLines` líneas sin desbordarse.
+ */
+function FitText({
+  text,
+  base,
+  min,
+  maxLines = 1,
+  as: Tag = "h3",
+  className = "",
+  style,
+}: {
+  text: string;
+  base: number;
+  min: number;
+  maxLines?: number;
+  as?: "h3" | "p";
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const ref = useRef<HTMLHeadingElement & HTMLParagraphElement>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const tooBig = () => {
+      if (el.scrollWidth > el.clientWidth + 1) return true;
+      if (maxLines === 1) return false;
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      return Number.isFinite(lh) && el.scrollHeight > lh * maxLines + 2;
+    };
+    const fit = () => {
+      if (!el.clientWidth) return;
+      let size = base;
+      el.style.fontSize = `${size}cqw`;
+      while (size > min && tooBig()) {
+        size = Math.max(min, +(size - 0.2).toFixed(2));
+        el.style.fontSize = `${size}cqw`;
+      }
+    };
+    fit();
+    let alive = true;
+    document.fonts?.ready.then(() => alive && fit());
+    let lastWidth = el.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (el.clientWidth === lastWidth) return;
+      lastWidth = el.clientWidth;
+      fit();
+    });
+    ro.observe(el);
+    return () => {
+      alive = false;
+      ro.disconnect();
+    };
+  }, [text, base, min, maxLines]);
+
+  return (
+    <Tag
+      ref={ref}
+      className={`${maxLines === 1 ? "whitespace-nowrap" : ""} ${className}`}
+      style={{ fontSize: `${base}cqw`, ...style }}
+    >
+      {text}
+    </Tag>
+  );
 }
 
 function capitalize(text: string) {
@@ -548,12 +620,13 @@ export default function StoryCard({ card: baseCard, stats, isUnlocked, animate =
             <p className="a-up text-[3.8cqw] font-semibold tracking-[0.2em] uppercase" style={{ color: card.accent, animationDelay: "0.1s" }}>
               {card.kicker}
             </p>
-            <h3
-              className={`a-reveal mt-[1.5cqw] leading-[0.95] font-black tracking-tight whitespace-nowrap ${titleSize(card.title)}`}
+            <FitText
+              text={card.title}
+              base={9.5}
+              min={5.5}
+              className="a-reveal mt-[1.5cqw] leading-[0.95] font-black tracking-tight"
               style={{ animationDelay: "0.18s" }}
-            >
-              {card.title}
-            </h3>
+            />
           </div>
 
           <div className="mt-[6cqw] flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -1011,9 +1084,15 @@ function CardBody({ id, stats, accent, mode }: { id: string; stats: ChatStats; a
                 {d.emoji}
               </span>
             </div>
-            <p className="a-reveal mt-[4cqw] text-[11cqw] leading-[0.95] font-black tracking-tight" style={{ animationDelay: "0.9s" }}>
-              {d.title}
-            </p>
+            <FitText
+              as="p"
+              text={d.title}
+              base={11}
+              min={6}
+              maxLines={2}
+              className="a-reveal mt-[4cqw] leading-[0.95] font-black tracking-tight"
+              style={{ animationDelay: "0.9s" }}
+            />
             <p className="mt-[4cqw] text-[4.3cqw] leading-snug text-white/90">{d.description}</p>
           </div>
           {d.traits.length > 0 && (
